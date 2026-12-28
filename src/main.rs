@@ -1,0 +1,18 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod ui;
+fn main() {
+    if let Err(e) = ui::run() {
+        let p = matchframe::storage::root();
+        let _ = std::fs::create_dir_all(&p);
+        let _ = std::fs::write(p.join("startup.log"), e.to_string());
+        unsafe {
+            use windows::{core::HSTRING, Win32::UI::WindowsAndMessaging::*};
+            let _ = MessageBoxW(
+                None,
+                &HSTRING::from(format!("图形界面未能启动　{e}")),
+                &HSTRING::from("MatchFrame"),
+                MB_ICONERROR,
+            );
+        }
+    }
+}

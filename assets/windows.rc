@@ -1,0 +1,24 @@
+#pragma code_page(65001)
+1 ICON "assets\\icon.ico"
+1 VERSIONINFO
+FILEVERSION @FILE_VERSION@
+PRODUCTVERSION @FILE_VERSION@
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "ProductName","MatchFrame\0"
+      VALUE "FileDescription","MatchFrame · 足球复盘\0"
+      VALUE "FileVersion","@VERSION@\0"
+      VALUE "ProductVersion","@VERSION@\0"
+      VALUE "OriginalFilename","MatchFrame.exe\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation",0x409,1200
+  END
+END

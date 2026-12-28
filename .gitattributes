@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.ico binary
+*.webp binary
+*.gif binary
+*.mp4 binary
+*.webm binary
+*.pdf binary
+models/*.txt -text
+LICENSE -text
+START_HERE.txt -text

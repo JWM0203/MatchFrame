@@ -1,0 +1,29 @@
+MatchFrame optional soccer spotting models
+
+Spivak — SoccerNet Action Spotting
+Yahoo Inc. and Spivak contributors, 2023–2024
+https://huggingface.co/yahoo-inc/spivak-action-spotting-soccernet
+https://github.com/yahoo/spivak
+
+The confidence and offset model weights and the normalization data supplied by Yahoo are licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+https://huggingface.co/yahoo-inc/spivak-action-spotting-soccernet/blob/main/CC-BY-4.0.txt
+See the enclosed CC-BY-4.0.txt for the license terms.
+
+MatchFrame modified the two TensorFlow SavedModels by fixing the input sequence length, combining confidence and temporal-offset prediction, moving sigmoid and offset scaling into the network, converting to ONNX, and quantizing convolution weights. The resulting file is spivak-heads.onnx. The MaxAbs scale array from Yahoo's resnet_normalizer.pkl has been incorporated into spivak-resnet152.uint8.onnx. The source model revision is 1dced1b7a921f95ab741cad59325ee2e4dc08496. No endorsement is implied.
+
+ResNet152 feature extraction
+Keras Applications, Copyright 2015 The TensorFlow Authors. All Rights Reserved.
+Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, Deep Residual Learning for Image Recognition, CVPR 2016.
+https://keras.io/api/applications/resnet/
+https://github.com/keras-team/keras/blob/v2.15.0/keras/applications/resnet.py
+https://storage.googleapis.com/tensorflow/keras-applications/resnet/resnet152_weights_tf_dim_ordering_tf_kernels_notop.h5
+
+The feature extractor is based on Keras Applications ResNet152 fitted on ImageNet, without the classification layer. MatchFrame transposed convolution kernels for inference, fused batch normalization, added channel preprocessing, global average pooling and the Yahoo normalization scale, and exported a statically quantized ONNX network. The Keras reference implementation and the Yahoo Spivak reference code use the Apache License, Version 2.0. See Apache-2.0.txt. The Yahoo weights license described above covers Yahoo's contributions. No rights in the underlying video or training datasets are transferred.
+
+Reference papers
+https://arxiv.org/abs/2205.10450
+https://arxiv.org/abs/2206.07846
+https://arxiv.org/abs/2210.02365
+
