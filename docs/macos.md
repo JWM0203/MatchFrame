@@ -1,6 +1,6 @@
-# MatchFrame 0.3.0 · Apple Silicon 本地移植版
+# MatchFrame 0.3.1 · Apple Silicon 本地移植版
 
-双击 `dist/MatchFrame-0.3.0-macos-arm64.dmg`，将 `MatchFrame.app` 拖入 `Applications`，推出镜像后从“应用程序”打开。首屏可打开录像、工程或空白战术板。按空格暂停，按 P 识别球员，按 I / O 标记导出范围。原版文档中的 Ctrl 快捷键在 Mac 上使用 Command。
+双击 `dist/MatchFrame-0.3.1-macos-arm64.dmg`，将 `MatchFrame.app` 拖入 `Applications`，推出镜像后从“应用程序”打开。首屏可打开录像、工程或空白战术板。按空格暂停，按 P 识别球员，按 I / O 标记导出范围。原版文档中的 Ctrl 快捷键在 Mac 上使用 Command。
 
 ## 从源码构建
 
@@ -10,14 +10,14 @@
 brew install rust pkgconf
 bash scripts/macos-models.sh
 bash scripts/package-macos.sh
-bash scripts/test-macos-dmg.sh dist/MatchFrame-0.3.0-macos-arm64.dmg
+bash scripts/test-macos-dmg.sh dist/MatchFrame-0.3.1-macos-arm64.dmg
 ```
 
 首次构建需要联网。模型脚本从原项目 v0.3.0 便携包只提取四个 ONNX 文件，配合微软 ONNX Runtime 1.20.1 arm64，校验归档及模型 SHA-256，不运行 Windows 可执行文件。也可按顺序传入已下载的 ZIP 和运行库 TGZ 路径。已有不同版本的同名模型不会被覆盖。
 
 打包时从校验过的 FFmpeg 和 x264 源码构建两个独立命令行工具。安装后只调用应用内的 `ffmpeg`、`ffprobe`，不需要 Homebrew、Rust 或联网下载模型。应用使用本机临时签名，未经 Apple 公证；从网络下载的副本可能被系统拦截。发布者需自行完成 Developer ID 签名和公证。仅在 Apple Silicon 上测试，未验证旧版 macOS。
 
-镜像旁附有 SHA-256 文件。在 `dist` 目录执行 `shasum -a 256 -c MatchFrame-0.3.0-macos-arm64.dmg.sha256` 可核对完整性。镜像测试需要图形桌面：脚本挂载只读镜像、复制到临时目录、卸载镜像，再以仅含系统工具的 PATH 检查签名、依赖和界面。
+镜像旁附有 SHA-256 文件。在 `dist` 目录执行 `shasum -a 256 -c MatchFrame-0.3.1-macos-arm64.dmg.sha256` 可核对完整性。镜像测试需要图形桌面：脚本挂载只读镜像、复制到临时目录、卸载镜像，再以仅含系统工具的 PATH 检查签名、依赖和界面。
 
 ## 使用范围
 

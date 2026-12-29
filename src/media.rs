@@ -311,7 +311,7 @@ pub(crate) fn track_nv12<T>(
     start: Tick,
     end: Tick,
     cancel: &AtomicBool,
-    mut map: impl FnMut(Nv12<'_>) -> Result<T>,
+    mut map: impl FnMut(Tick, Nv12<'_>) -> Result<T>,
     mut visit: impl FnMut(Tick, Tick, Tick, T) -> Result<bool>,
 ) -> Result<bool> {
     let Ok(r) = Reader::new(path, V, false) else {
@@ -374,14 +374,17 @@ pub(crate) fn track_nv12<T>(
                 return Ok(None);
             };
             let (y, uv) = buf.split_at(offset);
-            map(Nv12 {
-                w,
-                h,
-                y,
-                uv,
-                pitch,
-                hd,
-            })
+            map(
+                t,
+                Nv12 {
+                    w,
+                    h,
+                    y,
+                    uv,
+                    pitch,
+                    hd,
+                },
+            )
             .map(Some)
         })??;
         drop(s);
@@ -413,7 +416,7 @@ fn tracking_nv12_matches_hd_rgb_and_timestamps() -> Result<()> {
             start,
             start + 3 * info.dt(),
             &false.into(),
-            |frame| {
+            |_, frame| {
                 let mut pixels = Vec::new();
                 for y in (0..info.h).step_by(17) {
                     for x in (0..info.w).step_by(17) {

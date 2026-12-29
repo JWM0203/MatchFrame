@@ -269,7 +269,7 @@ pub(crate) fn track_nv12<T>(
     start: Tick,
     end: Tick,
     cancel: &AtomicBool,
-    mut map: impl FnMut(Nv12<'_>) -> Result<T>,
+    mut map: impl FnMut(Tick, Nv12<'_>) -> Result<T>,
     mut visit: impl FnMut(Tick, Tick, Tick, T) -> Result<bool>,
 ) -> Result<bool> {
     let info = probe(path)?;
@@ -294,14 +294,17 @@ pub(crate) fn track_nv12<T>(
         }
         let until = next.as_ref().map_or(end, |frame| frame.0.min(end));
         let (luma, chroma) = pixels.split_at((info.w * info.h) as usize);
-        let item = map(Nv12 {
-            w: info.w,
-            h: info.h,
-            y: luma,
-            uv: chroma,
-            pitch: info.w as usize,
-            hd: info.h >= 720,
-        })?;
+        let item = map(
+            time,
+            Nv12 {
+                w: info.w,
+                h: info.h,
+                y: luma,
+                uv: chroma,
+                pitch: info.w as usize,
+                hd: info.h >= 720,
+            },
+        )?;
         emitted = true;
         if !visit(time, until, end, item)? {
             break;

@@ -300,6 +300,10 @@ impl Track {
     }
 
     fn advance(&mut self, img: &impl Surface) -> bool {
+        self.try_match(img, false)
+    }
+
+    fn try_match(&mut self, img: &impl Surface, retry: bool) -> bool {
         let p = self.pose;
         let (px, py, radius, step) = self.search();
         let mut best: Option<(Pose, Patch)> = None;
@@ -375,6 +379,11 @@ impl Track {
             };
             next = pose;
             patch = shirt;
+        }
+        if retry
+            && (patch.similarity(&self.initial) < 0.70 || patch.similarity(&self.recent) < 0.75)
+        {
+            return false;
         }
         self.velocity = [
             0.4 * self.velocity[0] + 0.6 * (next.x - p.x),
@@ -479,22 +488,42 @@ type Observation = ControlFlow<StopReason, Vec<P>>;
 struct Session {
     tracks: Vec<Track>,
     last: Option<Signature>,
+    last_time: Tick,
+    interval: Tick,
     tile: Tile,
 }
 
 impl Session {
-    fn visit(&mut self, img: &impl Surface, players: &[Candidate]) -> Result<Observation> {
+    fn visit(
+        &mut self,
+        time: Tick,
+        img: &impl Surface,
+        players: &[Candidate],
+    ) -> Result<Observation> {
         let current = signature(img);
         let points = if let Some(last) = &self.last {
             if cut(last, &current) {
                 return Ok(ControlFlow::Break(StopReason::Cut));
             }
-            if !self
-                .tracks
-                .iter_mut()
-                .all(|track| self.tile.advance(img, track))
-                || !separated(&self.tracks)
-            {
+            let interval = time - self.last_time;
+            ensure!(interval > 0, "视频帧时刻不连续");
+            for track in &mut self.tracks {
+                if self.interval > 0 && interval != self.interval {
+                    let ratio = (interval as f32 / self.interval as f32).clamp(0.25, 4.);
+                    let speed = track.velocity[0].hypot(track.velocity[1]);
+                    let factor = ratio.min(0.6 * track.pose.h / speed.max(0.01));
+                    track.velocity = track.velocity.map(|value| value * factor);
+                }
+                if !self.tile.advance(img, track) {
+                    let speed = track.velocity[0].hypot(track.velocity[1]);
+                    track.velocity = [0.; 2];
+                    if speed < 0.08 * track.pose.h || !track.try_match(img, true) {
+                        return Ok(ControlFlow::Break(StopReason::Lost));
+                    }
+                }
+            }
+            self.interval = interval;
+            if !separated(&self.tracks) {
                 return Ok(ControlFlow::Break(StopReason::Lost));
             }
             self.tracks
@@ -510,6 +539,7 @@ impl Session {
             players.iter().map(Candidate::foot).collect()
         };
         self.last = Some(current);
+        self.last_time = time;
         Ok(ControlFlow::Continue(points))
     }
 }
@@ -595,7 +625,7 @@ fn run(
         start,
         end,
         cancel,
-        |frame| session.visit(&frame, players),
+        |time, frame| session.visit(time, &frame, players),
         &mut consume,
     )? {
         let mut video = Video::new(path)?;
@@ -607,7 +637,12 @@ fn run(
             let frame = video.at(t)?;
             ensure!(frame.t == t, "请从实际视频帧开始跟踪");
             let until = frame.end().min(end);
-            if !consume(t, until, end, session.visit(frame.img.as_ref(), players)?)? {
+            if !consume(
+                t,
+                until,
+                end,
+                session.visit(t, frame.img.as_ref(), players)?,
+            )? {
                 break;
             }
             t = until;
@@ -703,10 +738,15 @@ mod tests {
         let picks = [candidate(80, 100)];
         for (frame, expected) in [(&turf, StopReason::Lost), (&other_angle, StopReason::Cut)] {
             let mut session = Session::default();
-            for x in [80, 82, 84] {
-                assert!(session.visit(&scene(x, 100), &picks)?.is_continue());
+            for (index, center) in [80, 88, 96].into_iter().enumerate() {
+                assert!(session
+                    .visit(index as Tick, &scene(center, 100), &picks)?
+                    .is_continue());
             }
-            assert_eq!(session.visit(frame, &picks)?.break_value(), Some(expected));
+            assert_eq!(
+                session.visit(3, frame, &picks)?.break_value(),
+                Some(expected)
+            );
         }
         Ok(())
     }
@@ -785,6 +825,18 @@ mod tests {
             }
         }
         assert!(!pose.sample(&image, 0.6).unwrap().pitch_line());
+    }
+
+    #[test]
+    fn abrupt_reversal_keeps_the_measured_shirt() -> Result<()> {
+        let picks = [candidate(80, 100)];
+        let mut session = Session::default();
+        for (index, center) in [80, 89, 98, 107, 98, 89].into_iter().enumerate() {
+            let result = session.visit(index as Tick, &scene(center, 100), &picks)?;
+            let points = result.continue_value().expect("lost on reversal");
+            assert!((points[0][0] * 320. - center as f32).abs() <= 1.);
+        }
+        Ok(())
     }
 
     #[test]
