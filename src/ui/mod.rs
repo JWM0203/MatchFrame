@@ -7,7 +7,23 @@ use language::{localize, tr, Language};
 mod ink;
 mod probe_follow;
 mod theme;
+#[cfg(windows)]
 mod tray;
+#[cfg(target_os = "macos")]
+mod tray {
+    pub fn init(_: &eframe::CreationContext<'_>, _: bool) -> bool {
+        false
+    }
+    pub fn available() -> bool {
+        false
+    }
+    pub fn action() -> u32 {
+        0
+    }
+    pub fn set_taskbar(_: bool) -> bool {
+        false
+    }
+}
 mod verify;
 use history::Change;
 mod latency;
@@ -436,6 +452,9 @@ impl eframe::App for Coach {
     fn raw_input_hook(&mut self, _ctx: &eg::Context, raw: &mut eg::RawInput) {
         if let Some(q) = self.qa.as_mut() {
             if let Some(events) = q.actions.pop_front() {
+                if let Some(eg::Event::Key { modifiers, .. }) = events.first() {
+                    raw.modifiers = *modifiers;
+                }
                 raw.events.extend(events)
             }
         }

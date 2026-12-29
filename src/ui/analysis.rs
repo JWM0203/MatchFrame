@@ -423,7 +423,7 @@ impl Coach {
             self.decide(ids, id, true);
         }
         if button(ui, rect(x + w - side, y, side, 39.), "误报", 3)
-            .on_hover_text(tr("移除此候选，Ctrl Z 可撤销"))
+            .on_hover_text(localize("移除此候选，Ctrl Z 可撤销").into_owned())
             .clicked()
         {
             self.decide(ids, id, false);

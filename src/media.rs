@@ -1,7 +1,17 @@
-//! Local Windows video I/O. Each reader stays on its owning COM apartment.
+//! Platform media I/O.
 //! All editor times are integral 100 ns presentation ticks.
-use anyhow::{anyhow, bail, ensure, Context, Result};
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(windows)]
+use anyhow::bail;
+use anyhow::{anyhow, ensure, Context, Result};
 use crossbeam_channel as ch;
+#[cfg(target_os = "macos")]
+pub use mac::Video;
+#[cfg(target_os = "macos")]
+use mac::{bytes, write_clip};
+#[cfg(target_os = "macos")]
+pub(crate) use mac::{samples, track_nv12};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
@@ -11,14 +21,18 @@ use std::{
     },
     time::Instant,
 };
+#[cfg(windows)]
 use windows::{
     core::{GUID, HSTRING, PROPVARIANT},
     Win32::{Media::MediaFoundation::*, System::Com::*},
 };
 pub type Tick = i64;
 pub const SEC: Tick = 10_000_000;
+#[cfg(windows)]
 const V: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+#[cfg(windows)]
 const A: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+#[cfg(windows)]
 const ALL: u32 = MF_SOURCE_READER_ALL_STREAMS.0 as u32;
 pub fn seconds(t: Tick) -> f64 {
     t as f64 / SEC as f64
@@ -67,7 +81,9 @@ impl Frame {
         self.t + self.len
     }
 }
+#[cfg(windows)]
 struct Apartment;
+#[cfg(windows)]
 impl Apartment {
     fn new() -> Result<Self> {
         unsafe {
@@ -80,6 +96,7 @@ impl Apartment {
         }
     }
 }
+#[cfg(windows)]
 impl Drop for Apartment {
     fn drop(&mut self) {
         unsafe {
@@ -88,21 +105,26 @@ impl Drop for Apartment {
         }
     }
 }
+#[cfg(windows)]
 fn pair(a: u32, b: u32) -> u64 {
     (a as u64) << 32 | b as u64
 }
+#[cfg(windows)]
 fn split(v: u64) -> (u32, u32) {
     ((v >> 32) as u32, v as u32)
 }
+#[cfg(windows)]
 struct Reader {
     src: IMFSourceReader,
     idx: u32,
     ty: IMFMediaType,
     _com: Apartment,
 }
+#[cfg(windows)]
 fn wide(p: &Path) -> HSTRING {
     HSTRING::from(p.as_os_str())
 }
+#[cfg(windows)]
 impl Reader {
     fn new(path: &Path, idx: u32, rgb: bool) -> Result<Self> {
         unsafe {
@@ -183,6 +205,7 @@ impl Reader {
         }
     }
 }
+#[cfg(windows)]
 fn bytes<T>(s: &IMFSample, f: impl FnOnce(&[u8]) -> T) -> Result<T> {
     unsafe {
         let b = s.ConvertToContiguousBuffer()?;
@@ -200,6 +223,7 @@ fn bytes<T>(s: &IMFSample, f: impl FnOnce(&[u8]) -> T) -> Result<T> {
 }
 /// Decode linearly, mapping only sampled NV12 surfaces. Times always refer to
 /// real presentation timestamps, including on variable frame rate video.
+#[cfg(windows)]
 pub(crate) fn samples(
     path: &Path,
     info: &Info,
@@ -281,6 +305,7 @@ impl Nv12<'_> {
 /// Seek once, then process each presentation timestamp. Only the short
 /// mapping step holds an MF buffer lock. Consumers may block between frames.
 /// False indicates that no frame was emitted and RGB fallback is possible.
+#[cfg(windows)]
 pub(crate) fn track_nv12<T>(
     path: &Path,
     start: Tick,
@@ -372,6 +397,7 @@ pub(crate) fn track_nv12<T>(
     Ok(false)
 }
 
+#[cfg(windows)]
 #[test]
 #[ignore = "requires fixtures/match1.mp4 and fixtures/match2.mp4"]
 fn tracking_nv12_matches_hd_rgb_and_timestamps() -> Result<()> {
@@ -414,6 +440,7 @@ fn tracking_nv12_matches_hd_rgb_and_timestamps() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 pub struct Video {
     r: Reader,
     pub info: Info,
@@ -421,6 +448,7 @@ pub struct Video {
     next: Option<(Tick, IMFSample)>,
     last: Option<Frame>,
 }
+#[cfg(windows)]
 impl Video {
     pub fn new(path: &Path) -> Result<Self> {
         unsafe {
@@ -649,8 +677,12 @@ impl Sound {
     }
 }
 fn play_audio(path: &Path, rx: ch::Receiver<Option<Run>>) -> Result<()> {
+    #[cfg(windows)]
     let r = Reader::new(path, A, false)?;
+    #[cfg(windows)]
     let (chan, hz) = r.sound_format()?;
+    #[cfg(target_os = "macos")]
+    let (mut r, chan, hz) = (mac::Audio::new(path), 2u32, 48000u32);
     let dev = cpal::default_host()
         .default_output_device()
         .context("未找到音频设备")?;
@@ -714,6 +746,10 @@ fn play_audio(path: &Path, rx: ch::Receiver<Option<Run>>) -> Result<()> {
                 q.run = run
             }
             active = run.is_some();
+            #[cfg(target_os = "macos")]
+            if run.is_none() {
+                r = mac::Audio::new(path);
+            }
             if let Some(c) = run {
                 r.seek(c.at)?
             }
@@ -733,6 +769,7 @@ fn play_audio(path: &Path, rx: ch::Receiver<Option<Run>>) -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 fn memory_sample(buf: &[u8], reverse_rows: Option<usize>) -> Result<IMFSample> {
     let len = u32::try_from(buf.len()).context("媒体样本太大")?;
     let pitch = reverse_rows.unwrap_or(buf.len());
@@ -766,6 +803,7 @@ struct Render<'a> {
 
 // Split PCM packets at each original freeze point. Rebase source PTS by the
 // exact cumulative delay and round silence only at the audio sample boundary.
+#[cfg(windows)]
 struct AudioTrack<'a> {
     writer: &'a IMFSinkWriter,
     stream: u32,
@@ -777,6 +815,7 @@ struct AudioTrack<'a> {
     holds: &'a [(Tick, Tick)],
     abort: &'a AtomicBool,
 }
+#[cfg(windows)]
 impl AudioTrack<'_> {
     fn write(&self, at: Tick, data: &[u8]) -> Result<()> {
         if data.is_empty() {
@@ -841,6 +880,7 @@ impl AudioTrack<'_> {
     }
 }
 
+#[cfg(windows)]
 fn write_clip(
     path: &Path,
     to: &Path,

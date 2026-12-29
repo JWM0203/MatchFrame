@@ -151,7 +151,7 @@ pub fn scan(
     if models.join(spivak::EXTRACTOR).is_file() {
         return spivak::run(path, info, models, cancel, progress);
     }
-    let dll = models.join("onnxruntime.dll");
+    let dll = models.join(crate::vision::RUNTIME);
     let model =
         std::fs::read(models.join("snbas.onnx")).context("缺少比赛分析模型，请重新安装完整版本")?;
     ensure!(

@@ -3,6 +3,19 @@ use super::*;
 impl Coach {
     pub(super) fn qa_tick(&mut self, ctx: &eg::Context) {
         let Some(mut qa) = self.qa.take() else { return };
+        if std::env::var_os("MATCHFRAME_VERIFY_SHIFT_LEFT").is_some() {
+            if qa.since.elapsed().as_secs() > 15 {
+                qa.check("navigation timed out", false);
+            } else if !self.verify_shift_left(&mut qa) {
+                self.qa = Some(qa);
+                ctx.request_repaint_after(Duration::from_millis(25));
+                return;
+            }
+            let _ = std::fs::write(qa.dir.join("checks.txt"), qa.report.join("\n"));
+            self.quitting = true;
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
         if qa.probe_follow {
             if qa.test == 4 {
                 let name = ["single", "line", "triangle", "stop"][qa.step.min(3)];
@@ -96,6 +109,20 @@ impl Coach {
                 }
             })
         } else if qa.step == pics.len() {
+            if std::env::var_os("MATCHFRAME_SCREENSHOTS_ONLY").is_some() {
+                self.quitting = true;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+                return;
+            }
+            if qa.test == 0 && self.p.queue.is_empty() {
+                let _ = std::fs::write(
+                    qa.dir.join("error.log"),
+                    "Full QA requires a project with a review queue",
+                );
+                self.quitting = true;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+                return;
+            }
             // Check the preview request on the button release frame. Waiting
             // for a seek here can skip the entire short preview under load.
             let preview_start = qa.test == 77;
@@ -195,13 +222,16 @@ impl Qa {
         self.point(b, false)
     }
     fn key(&mut self, k: Key) {
+        self.modified_key(k, Modifiers::NONE);
+    }
+    fn modified_key(&mut self, k: Key, modifiers: Modifiers) {
         for pressed in [true, false] {
             self.actions.push_back(vec![eg::Event::Key {
                 key: k,
                 physical_key: None,
                 pressed,
                 repeat: false,
-                modifiers: Modifiers::NONE,
+                modifiers,
             }])
         }
     }
@@ -211,6 +241,65 @@ impl Qa {
     }
 }
 impl Coach {
+    fn verify_shift_left(&mut self, qa: &mut Qa) -> bool {
+        if self.db.is_none() || !self.ready() || !qa.actions.is_empty() {
+            return false;
+        }
+        match qa.step {
+            0 => {
+                if self.p.info.dur <= 7 * SEC || !self.p.queue.is_empty() {
+                    qa.check(
+                        "requires a fresh test video longer than seven seconds",
+                        false,
+                    );
+                    return true;
+                }
+                self.seek(7 * SEC);
+            }
+            1 => {
+                qa.check("initial position 7s", self.t == 7 * SEC);
+                qa.modified_key(Key::ArrowLeft, Modifiers::SHIFT);
+            }
+            2 => {
+                qa.check("Shift+Left seeks from 7s to 2s", self.t == 2 * SEC);
+                qa.modified_key(Key::ArrowLeft, Modifiers::SHIFT);
+            }
+            3 => {
+                qa.check("Shift+Left clamps at zero", self.t == 0);
+                qa.original = Some(self.p.clone());
+                let first = self.p.mark(SEC, 0);
+                let second = self.p.mark(7 * SEC, 1);
+                self.p.queue = vec![first, second];
+                self.mode(Mode::Review);
+                self.jump(second);
+            }
+            4 => {
+                qa.check(
+                    "second review clip selected",
+                    self.t == 7 * SEC && self.active == self.p.queue.last().copied(),
+                );
+                qa.modified_key(Key::ArrowLeft, Modifiers::SHIFT);
+            }
+            5 => {
+                qa.check(
+                    "Shift+Left selects previous clip",
+                    self.t == SEC && self.active == self.p.queue.first().copied(),
+                );
+                qa.modified_key(Key::ArrowLeft, Modifiers::SHIFT);
+            }
+            _ => {
+                qa.check(
+                    "Shift+Left stays on first clip",
+                    self.t == SEC && self.active == self.p.queue.first().copied(),
+                );
+                self.p = qa.original.take().unwrap();
+                return true;
+            }
+        }
+        qa.step += 1;
+        false
+    }
+
     fn exercise(&mut self, q: &mut Qa, ctx: &eg::Context) -> bool {
         let screen = ctx.screen_rect();
         let (w, h) = (screen.width(), screen.height());

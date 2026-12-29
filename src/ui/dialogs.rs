@@ -537,6 +537,15 @@ impl Coach {
         }
     }
 }
+#[cfg(target_os = "macos")]
+pub(super) fn reveal(path: &Path) {
+    let mut command = std::process::Command::new("/usr/bin/open");
+    if !path.is_dir() {
+        command.arg("-R");
+    }
+    let _ = command.arg(path).spawn();
+}
+#[cfg(windows)]
 pub(super) fn reveal(path: &Path) {
     let mut command = std::process::Command::new("explorer.exe");
     if path.is_dir() {

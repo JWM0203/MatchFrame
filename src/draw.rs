@@ -590,6 +590,11 @@ impl Scene {
         Ok(())
     }
 }
+#[cfg(target_os = "macos")]
+pub fn font_path() -> std::path::PathBuf {
+    "/System/Library/Fonts/Hiragino Sans GB.ttc".into()
+}
+#[cfg(windows)]
 pub fn font_path() -> std::path::PathBuf {
     let d = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap_or("C:\\Windows".into()))
         .join("Fonts");

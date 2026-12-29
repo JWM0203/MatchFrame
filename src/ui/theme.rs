@@ -31,11 +31,21 @@ pub fn setup(ctx: &eg::Context) {
             f.families.get_mut(&style).unwrap().insert(1, "zh".into());
         }
     }
+    #[cfg(windows)]
     if let Ok(b) = std::fs::read(r"C:\Windows\Fonts\segmdl2.ttf") {
         f.font_data
             .insert("fluent".into(), FontData::from_owned(b).into());
         f.families
             .insert(FontFamily::Name("icons".into()), vec!["fluent".into()]);
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(symbols) = std::fs::read("/System/Library/Fonts/Apple Symbols.ttf") {
+        f.font_data
+            .insert("symbols".into(), FontData::from_owned(symbols).into());
+        f.families
+            .get_mut(&FontFamily::Proportional)
+            .unwrap()
+            .push("symbols".into());
     }
     ctx.set_fonts(f);
     let mut style = (*ctx.style()).clone();
@@ -101,13 +111,47 @@ pub fn icon(p: &Painter, at: Pos2, glyph: char, size: f32, c: C) {
         ));
         return;
     }
-    p.text(
-        at,
-        Align2::CENTER_CENTER,
-        glyph,
-        FontId::new(size, FontFamily::Name("icons".into())),
-        c,
+    #[cfg(target_os = "macos")]
+    let (glyph, font) = (
+        match glyph {
+            '\u{e100}' => "|◀",
+            '\u{e101}' => "▶|",
+            '\u{e70d}' => "▼",
+            '\u{e70e}' => "▲",
+            '\u{e70f}' => "✎",
+            '\u{e710}' => "+",
+            '\u{e711}' => "×",
+            '\u{e712}' => "…",
+            '\u{e713}' => "⚙",
+            '\u{e714}' | '\u{e8b2}' => "▶",
+            '\u{e71c}' => "▽",
+            '\u{e721}' => "⌕",
+            '\u{e722}' => "▣",
+            '\u{e740}' => "⛶",
+            '\u{e74d}' => "−",
+            '\u{e74f}' => "♪×",
+            '\u{e765}' => "⌘",
+            '\u{e767}' => "♪",
+            '\u{e768}' => "▶",
+            '\u{e769}' => "Ⅱ",
+            '\u{e7a6}' => "↪",
+            '\u{e7a7}' => "↩",
+            '\u{e81c}' => "◷",
+            '\u{e890}' => "◉",
+            '\u{e892}' => "◀◀",
+            '\u{e893}' => "▶▶",
+            '\u{e896}' => "↑",
+            '\u{e8a0}' => "⊞",
+            '\u{e8c6}' => "☰",
+            '\u{e8c8}' => "⧉",
+            '\u{ed1a}' => "○",
+            _ => "•",
+        },
+        FontId::proportional(size),
     );
+    #[cfg(windows)]
+    let font = FontId::new(size, FontFamily::Name("icons".into()));
+    p.text(at, Align2::CENTER_CENTER, glyph, font, c);
 }
 pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w.max(0.), h.max(0.)))
@@ -127,7 +171,7 @@ pub fn hitbox(ui: &mut Ui, r: Rect, tag: &str) -> Response {
         .on_hover_cursor(CursorIcon::PointingHand)
 }
 pub fn glyph(ui: &mut Ui, r: Rect, g: char, tip: &str, on: bool) -> Response {
-    let resp = hitbox(ui, r, tip).on_hover_text(tr(tip));
+    let resp = hitbox(ui, r, tip).on_hover_text(localize(tip).into_owned());
     resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(tip)));
     let h = resp.hovered();
     if on || h {

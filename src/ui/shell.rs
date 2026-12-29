@@ -102,7 +102,8 @@ impl Coach {
         };
         let mw = if compact { 118. } else { 204. };
         let r1 = rect(165., top, mw, 34.);
-        let name = hitbox(ui, r1, "project").on_hover_text(tr("打开录像或工程　Ctrl O"));
+        let name = hitbox(ui, r1, "project")
+            .on_hover_text(localize("打开录像或工程　Ctrl O").into_owned());
         if name.hovered() {
             bg(&p, r1, 5., MID)
         }

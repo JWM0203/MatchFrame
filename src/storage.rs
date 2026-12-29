@@ -26,6 +26,10 @@ pub fn root() -> PathBuf {
     if let Some(p) = std::env::var_os("MATCHFRAME_HOME") {
         PathBuf::from(p)
     } else {
+        #[cfg(target_os = "macos")]
+        return PathBuf::from(std::env::var_os("HOME").expect("HOME"))
+            .join("Library/Application Support/MatchFrame");
+        #[cfg(windows)]
         PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_else(|| ".".into()))
             .join("MatchFrame")
     }

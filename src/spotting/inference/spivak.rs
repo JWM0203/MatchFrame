@@ -132,7 +132,7 @@ pub(super) fn run(
         ensure!(!cancel.load(Ordering::Relaxed), "分析已取消");
         Ok(())
     };
-    let dll = models.join("onnxruntime.dll");
+    let dll = models.join(crate::vision::RUNTIME);
     ensure!(dll.is_file(), "缺少推理组件");
     ort::init_from(dll.to_string_lossy())
         .with_name("MatchFrame")

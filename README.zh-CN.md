@@ -1,3 +1,5 @@
+**macOS 本地移植版（Apple Silicon）**：见 [构建与运行](docs/macos.md)。下方 EXE 和 ZIP 为上游 Windows 版本。
+
 <div align="center">
 
 <img src="assets/icon.png" width="76" alt="MatchFrame">

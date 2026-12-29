@@ -65,11 +65,18 @@ pub(super) struct Reader {
 }
 impl Reader {
     pub fn new() -> Self {
+        #[cfg(target_os = "macos")]
+        let base = std::path::PathBuf::from("/System/Library/Fonts/Supplemental");
+        #[cfg(windows)]
         let base =
             std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap_or("C:\\Windows".into()))
                 .join("Fonts");
         let mut glyphs = segment_glyphs();
         for f in [
+            "Arial Bold.ttf",
+            "Verdana Bold.ttf",
+            "Tahoma Bold.ttf",
+            "Arial.ttf",
             "arialbd.ttf",
             "segoeuib.ttf",
             "tahomabd.ttf",

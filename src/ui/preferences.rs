@@ -199,6 +199,7 @@ impl Coach {
     }
 
     fn general_options(&mut self, ui: &mut Ui, r: Rect) {
+        #[cfg(windows)]
         let tray_ok = self.tray && tray::available();
         let qa = self.qa.is_some();
         let prefs = &mut self.prefs_draft;
@@ -212,7 +213,10 @@ impl Coach {
         };
         let control = |i| rect(r.right() - 341., row(i).top() + 6., 328., 34.);
         group(ui.painter(), row(0).union(row(2)), 3);
+        #[cfg(windows)]
         group(ui.painter(), row(3).union(row(5)), 3);
+        #[cfg(target_os = "macos")]
+        group(ui.painter(), row(3), 1);
         label(ui.painter(), row(0), "界面语言");
         segments(
             ui,
@@ -252,7 +256,9 @@ impl Coach {
         );
         switch(ui, filter, "优先草坪内", &mut prefs.turf, true);
         switch(ui, row(3), "恢复上次工程", &mut prefs.auto, true);
+        #[cfg(windows)]
         switch(ui, row(4), "在任务栏显示", &mut prefs.show_taskbar, tray_ok);
+        #[cfg(windows)]
         switch(
             ui,
             row(5),

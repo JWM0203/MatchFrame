@@ -4,6 +4,7 @@
 /validation/
 /models/*.onnx
 /models/*.dll
+/models/*.dylib
 *.onnx.data
 *.mfcase
 *.mfcase.*

@@ -11,11 +11,22 @@ use std::{
 };
 pub const SMALL: &str = "6697dcbe7e430ff02919c51abc656dda061d8131dfdba0a0a7094dc5e44a593d";
 pub const MEDIUM: &str = "52997807b22655012af118592eaf53ceb52e25d5bf2517c1e139b2652f202ef5";
+#[cfg(windows)]
+pub const RUNTIME: &str = "onnxruntime.dll";
+#[cfg(target_os = "macos")]
+pub const RUNTIME: &str = "libonnxruntime.dylib";
 const WEIGHT: &str = "rf-detr-nano.uint8.onnx";
 pub const DIGEST: &str = "2981aa0a57781c0f1a5be171c3fded504c38fe8611326bc5e3d0f8a2e9a57085";
 pub fn resource(name: &str) -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_default();
     let dir = exe.parent().unwrap_or(Path::new("."));
+    #[cfg(target_os = "macos")]
+    if dir.ends_with("Contents/MacOS") {
+        let resource = dir.join("../Resources").join(name);
+        if resource.exists() {
+            return resource;
+        }
+    }
     let p = dir.join(name);
     if name.starts_with("fixtures/") && !p.is_file() {
         let sample = crate::storage::root().join(name);
@@ -65,7 +76,7 @@ impl Rf {
             "nano" => (WEIGHT, DIGEST, 384),
             _ => anyhow::bail!("未知识别模型"),
         };
-        let dll = dir.join("onnxruntime.dll");
+        let dll = dir.join(crate::vision::RUNTIME);
         let weights = dir.join(weight);
         ensure!(
             dll.is_file() && weights.is_file(),

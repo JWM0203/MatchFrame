@@ -1,3 +1,5 @@
+**macOS (Apple Silicon):** See the [DMG build and test instructions](docs/macos.md). The upstream EXE and ZIP below are Windows builds.
+
 <div align="center">
 
 <img src="assets/icon.png" width="76" alt="MatchFrame">

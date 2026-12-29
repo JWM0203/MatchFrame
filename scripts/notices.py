@@ -1,9 +1,12 @@
-"""Assemble notices from the locked Windows build graph and model assets."""
+"""Assemble notices from the locked build graph and model assets."""
 from pathlib import Path
 import subprocess,sys,json
 root=Path(__file__).resolve().parent.parent
-packages=json.loads(subprocess.check_output(["cargo","metadata","--format-version","1","--locked","--offline","--filter-platform","x86_64-pc-windows-msvc"],cwd=root))["packages"]
+target=sys.argv[2] if len(sys.argv)>2 else "x86_64-pc-windows-msvc"
+packages=json.loads(subprocess.check_output(["cargo","metadata","--format-version","1","--locked","--offline","--filter-platform",target],cwd=root))["packages"]
 out=[(root/"NOTICE").read_text(encoding="utf-8").strip(), (root/"LICENSE").read_text(encoding="utf-8-sig").strip(), "MatchFrame / Windows x64\n\nRF-DETR Nano and Medium / Roboflow and ONNX Community / Apache-2.0\nhttps://github.com/roboflow/rf-detr\nhttps://huggingface.co/onnx-community/rfdetr_nano-ONNX/blob/main/onnx/model_uint8.onnx\nhttps://huggingface.co/onnx-community/rfdetr_medium-ONNX/blob/main/onnx/model_uint8.onnx\n\nONNX Runtime 1.20.1 / Microsoft / MIT\nhttps://github.com/microsoft/onnxruntime/releases/tag/v1.20.1"]
+if target == "aarch64-apple-darwin":
+    out[-1]=out[-1].replace("Windows x64", "macOS arm64")
 out.append("MatchFrame local action spotting / models/spivak-resnet152.uint8.onnx and models/spivak-heads.onnx\n"
            "Model notices: models/SPIVAK-NOTICES.txt\n"
            "License text: models/CC-BY-4.0.txt / Apache-2.0")

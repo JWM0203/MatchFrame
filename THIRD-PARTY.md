@@ -16,6 +16,8 @@ MatchFrame source code is available under the [Apache License, Version 2.0](LICE
 
 ## Media and other assets
 
+The macOS DMG includes standalone FFmpeg 8.1.2 `ffmpeg` and `ffprobe` executables built with x264 (revision `b35605ace3ddf7c1a5d67a2eb553f034aef41d55`) under GPL v2 or later. MatchFrame launches them as separate processes. Both source archives, license texts and the build script are in `Contents/Resources/MediaSource`. To rebuild, copy the archives into `target/media-src/` and run `bash scripts/build-macos-media.sh` in the checkout. The macOS app also includes the Apple Silicon build of ONNX Runtime and the Rust dependency notices for `aarch64-apple-darwin`.
+
 MatchFrame uses the installed Windows media components and available system fonts. The activation of these components depends on the local Windows installation. Optional model conversion and synthetic media tests use third-party development tools separately.
 
 The author support images under `assets/support/` identify JWM0203's donation accounts. Fork maintainers should verify their support dialog and attribution before distribution. Match footage, datasets and recordings supplied by users retain their own rights. The public source and installer omit the private validation recordings, reference labels and saved review projects. A model license conveys no rights to the footage it analyzes.
