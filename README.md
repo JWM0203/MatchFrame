@@ -59,6 +59,10 @@ Medium is the default player detector. Try Nano for a faster first pass. RF-DETR
 
 Automatic tracking ends on a detected camera cut, loss of a target, the end of the recording or a manual stop. Fixed durations are available. Check the markers after crossing runs, occlusions and fast pans, and correct or reselect as needed. The film uses selected passages of real play and manually organized example clips. [Tracking and corrections](docs/guide.md#track-players)
 
+## Contributors
+
+[@lyt895895-lgtm](https://github.com/lyt895895-lgtm) contributed the [Apple Silicon port](https://github.com/JWM0203/MatchFrame/pull/1), including the macOS media backend, standalone DMG packaging, and tracking improvements for variable frame rates and sudden changes of direction.
+
 ## Help improve MatchFrame
 
 [Share an observation](https://github.com/JWM0203/MatchFrame/issues/new/choose) about coaching with the app. What were you trying to show, which control did you use and what did you expect? Leave out personal details and private footage. A full match upload is unnecessary.
