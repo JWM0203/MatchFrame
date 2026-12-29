@@ -73,12 +73,31 @@ fn segments<T: Copy + PartialEq>(
 }
 
 fn switch(ui: &mut Ui, r: Rect, title: &'static str, value: &mut bool, enabled: bool) {
+    toggle(
+        ui,
+        r,
+        title,
+        value,
+        None,
+        (!enabled).then_some("系统托盘不可用，保留任务栏入口"),
+    );
+}
+
+fn toggle(
+    ui: &mut Ui,
+    r: Rect,
+    title: &'static str,
+    value: &mut bool,
+    hint: Option<&str>,
+    disabled: Option<&str>,
+) {
     let name = tr(title);
-    let hit = if enabled {
-        hitbox(ui, r, title)
-    } else {
+    let enabled = disabled.is_none();
+    let hit = if let Some(why) = disabled {
         ui.interact(r, ui.id().with(title), Sense::hover())
-            .on_hover_text(tr("系统托盘不可用，保留任务栏入口"))
+            .on_hover_text(tr(why))
+    } else {
+        hitbox(ui, r, title)
     };
     if enabled && hit.clicked() {
         *value = !*value;
@@ -87,12 +106,22 @@ fn switch(ui: &mut Ui, r: Rect, title: &'static str, value: &mut bool, enabled: 
     let p = ui.painter();
     text(
         p,
-        r.left_center() + vec2(16., 0.),
+        r.left_center() + vec2(16., if hint.is_some() { -10. } else { 0. }),
         Align2::LEFT_CENTER,
         name,
         14.,
         if enabled { WHITE } else { DIM },
     );
+    if let Some(hint) = hint {
+        text(
+            p,
+            r.left_center() + vec2(16., 11.),
+            Align2::LEFT_CENTER,
+            hint,
+            12.,
+            DIM,
+        );
+    }
     let track = Rect::from_center_size(r.right_center() - vec2(34., 0.), vec2(36., 20.));
     let on = *value && enabled;
     bg(
@@ -111,7 +140,7 @@ fn switch(ui: &mut Ui, r: Rect, title: &'static str, value: &mut bool, enabled: 
         edge(p, track.expand(3.), 13., MINT);
     }
     p.circle_filled(
-        track.center() + vec2(if *value { 8. } else { -8. }, 0.),
+        track.center() + vec2(if on { 8. } else { -8. }, 0.),
         7.,
         if on {
             INK
@@ -151,43 +180,42 @@ fn edit_name(ui: &mut Ui, r: Rect, name: &mut String, default: &str, limit: usiz
 impl Coach {
     pub(super) fn preferences(&mut self, ui: &mut Ui) {
         let project = !self.empty();
-        let top = if project { 52. } else { 0. };
+        let top = 52.;
         let w = ui.available_width();
         let (body, _) = ui.allocate_exact_size(vec2(w, top + 352.), Sense::hover());
         let qa = self.qa.is_some();
-        if project {
-            segments(
-                ui,
-                rect(body.left(), body.top(), w, 40.),
-                &mut self.settings_tab,
-                &[
-                    (0, "常规", "tab-general"),
-                    (1, "比赛", "tab-match"),
-                    (2, "片段", "tab-clips"),
-                ],
-                qa,
-            );
-        }
+        let general = (0, "常规", "tab-general");
+        let updates = (3, "更新", "tab-updates");
+        let all = [
+            general,
+            (1, "比赛", "tab-match"),
+            (2, "片段", "tab-clips"),
+            updates,
+        ];
+        let start = [general, updates];
+        segments(
+            ui,
+            rect(body.left(), body.top(), w, 40.),
+            &mut self.settings_tab,
+            if project { &all } else { &start },
+            qa,
+        );
         let editor = rect(body.left(), body.top() + top, w, 288.);
         match self.settings_tab {
             1 if project => self.match_options(ui, editor),
             2 if project => self.clip_options(ui, editor),
+            3 => self.update_options(ui, editor),
             _ => self.general_options(ui, editor),
         }
         let footer = rect(body.left(), editor.bottom() + 15., w, 49.);
         rule(ui.painter(), footer.left_top(), footer.right_top());
         let mid = footer.center().y + 5.;
         let p = ui.painter();
-        p.circle_filled(pos2(footer.left() + 6., mid), 3., MINT);
         text(
             p,
-            pos2(footer.left() + 17., mid),
+            pos2(footer.left() + 2., mid),
             Align2::LEFT_CENTER,
-            format!(
-                "MatchFrame {}  ·  {}",
-                env!("CARGO_PKG_VERSION"),
-                tr("离线")
-            ),
+            concat!("MatchFrame ", env!("CARGO_PKG_VERSION")),
             12.,
             DIM,
         );
@@ -196,6 +224,165 @@ impl Coach {
         if button(ui, save, tr("保存"), 1).clicked() {
             self.save_options();
         }
+    }
+
+    fn update_options(&mut self, ui: &mut Ui, r: Rect) {
+        use crate::update::Status;
+        let qa = self.qa.is_some();
+        let eligible = self.updates.eligible();
+        let options = &mut self.prefs_draft.updates;
+        let row = |i| rect(r.left(), r.top() + i as f32 * 58., r.width(), 58.);
+        group(ui.painter(), row(0).union(row(2)), 3);
+        label(ui.painter(), row(0), "更新通道");
+        segments(
+            ui,
+            rect(r.right() - 341., r.top() + 12., 328., 34.),
+            &mut options.beta,
+            &[
+                (false, "正式版", "updates-stable"),
+                (true, "正式版 ＋ Beta", "updates-beta"),
+            ],
+            qa,
+        );
+        mark(ui, qa, "updates-check", row(1));
+        toggle(
+            ui,
+            row(1),
+            "自动检查更新",
+            &mut options.check,
+            Some("启动时检查 GitHub，每 24 小时最多一次"),
+            None,
+        );
+        if !options.check {
+            options.auto = false;
+        }
+        let disabled = if !eligible {
+            Some("请到 GitHub 发布页手动更新")
+        } else if !options.check {
+            Some("请先开启自动检查更新")
+        } else {
+            None
+        };
+        mark(ui, qa, "updates-auto", row(2));
+        toggle(
+            ui,
+            row(2),
+            "自动更新",
+            &mut options.auto,
+            disabled.or(Some("后台下载并校验，完全退出后安装")),
+            disabled,
+        );
+
+        let panel = rect(r.left(), r.top() + 186., r.width(), 102.);
+        group(ui.painter(), panel, 1);
+        let status = self.updates.status(options.beta);
+        let unsaved = *options != self.prefs.updates;
+        let (title, color) = match &status {
+            Status::Idle => (tr("版本检查").to_owned(), WHITE),
+            Status::Checking => (tr("正在检查更新").to_owned(), DIM),
+            Status::Current => (tr("已是最新版本").to_owned(), MINT),
+            Status::Failed => (tr("更新检查或下载失败").to_owned(), RED),
+            Status::InstallFailed => (tr("安装失败，请手动更新").to_owned(), RED),
+            Status::Available(v) => (format!("{}  {}", tr("发现新版本"), cut(v, 24)), MINT),
+            Status::Downloading(v, progress) => (
+                format!("{}  {}  {progress}%", tr("正在下载"), cut(v, 24)),
+                WHITE,
+            ),
+            Status::Ready(v) => (format!("{}  {}", tr("退出后安装"), cut(v, 24)), MINT),
+        };
+        let origin = panel.min + vec2(16., 30.);
+        raw_text(ui.painter(), origin, Align2::LEFT_CENTER, title, 15., color);
+        let link = rect(panel.left() + 10., panel.bottom() - 43., 126., 30.);
+        mark(ui, qa, "updates-release", link);
+        if button(ui, link, "GitHub 发布页", 0).clicked() {
+            self.updates.open_release();
+        }
+        let action = rect(panel.right() - 154., panel.top() + 14., 138., 34.);
+        let cancel = matches!(status, Status::Downloading(..) | Status::Ready(_));
+        if cancel {
+            mark(ui, qa, "updates-cancel", action);
+            if button(ui, action, "取消更新", 3).clicked() {
+                self.updates.cancel();
+            }
+        } else if !matches!(status, Status::Checking) {
+            let available = matches!(status, Status::Available(_)) && eligible && !unsaved;
+            let check = if available {
+                action.translate(vec2(0., 39.))
+            } else {
+                action
+            };
+            mark(ui, qa, "updates-now", check);
+            if button(ui, check, "检查更新", if available { 0 } else { 2 }).clicked() {
+                self.updates.check(ui.ctx(), options.beta);
+            }
+            if available {
+                mark(ui, qa, "updates-download", action);
+                if button(ui, action, "下载更新", 2)
+                    .on_hover_text(tr("后台下载并校验，完全退出后安装"))
+                    .clicked()
+                {
+                    self.updates.download(ui.ctx());
+                }
+            }
+        }
+        if unsaved {
+            text(
+                ui.painter(),
+                pos2(link.right() + 12., link.center().y),
+                Align2::LEFT_CENTER,
+                "保存后应用更新设置",
+                12.,
+                GOLD,
+            );
+        }
+    }
+
+    pub(super) fn update_reminder(&mut self, ctx: &eg::Context) {
+        if self.focus
+            || self.sheet != Sheet::None
+            || self.load.is_some()
+            || self.relinking.is_some()
+        {
+            return;
+        }
+        let Some(version) = self.updates.reminder(self.prefs.updates.beta) else {
+            return;
+        };
+        let screen = ctx.screen_rect();
+        let layout = shell::Console::new(screen.width(), screen.height());
+        let inset = if self.empty() { 0. } else { layout.pane };
+        let qa = self.qa.is_some();
+        Area::new(Id::new("updates-reminder"))
+            .order(Order::Foreground)
+            .anchor(Align2::RIGHT_TOP, [-inset - 12., layout.head + 10.])
+            .movable(false)
+            .show(ctx, |ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(276., 40.), Sense::hover());
+                let open = rect(r.left(), r.top(), r.width() - 40., r.height());
+                let close = rect(open.right() + 2., r.top() + 2., 36., 36.);
+                mark(ui, qa, "updates-reminder", open);
+                mark(ui, qa, "updates-dismiss", close);
+                let hit = hitbox(ui, open, "open-updates").on_hover_text(tr("查看更新"));
+                bg(ui.painter(), r, 9., if hit.hovered() { SEL } else { PANEL });
+                edge(ui.painter(), r, 9., EDGE);
+                ui.painter()
+                    .circle_filled(r.left_center() + vec2(15., 0.), 3., MINT);
+                raw_text(
+                    ui.painter(),
+                    r.left_center() + vec2(27., 0.),
+                    Align2::LEFT_CENTER,
+                    format!("{}  {}", tr("发现新版本"), cut(&version, 16)),
+                    13.,
+                    MINT,
+                );
+                if hit.clicked() {
+                    self.show_settings();
+                    self.settings_tab = 3;
+                }
+                if glyph(ui, close, '\u{e711}', "关闭提醒", false).clicked() {
+                    self.updates.dismiss();
+                }
+            });
     }
 
     fn general_options(&mut self, ui: &mut Ui, r: Rect) {

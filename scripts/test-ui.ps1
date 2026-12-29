@@ -25,8 +25,8 @@ try{
  if($p.ExitCode -ne 0){throw "UI test exited with code $($p.ExitCode)"}
  $checks=Get-Content -Encoding UTF8 -LiteralPath (Join-Path $RunDirectory 'checks.txt')
  $passed=@($checks|Where-Object {$_ -like 'PASS  *'})
- if($passed.Count -ne $checks.Count -or $passed.Count -lt 118){$checks; throw 'UI acceptance failed'}
- foreach($name in 'review','detection','playlist','board','settings','layers','triangle','output','circle-one','circle-three','circle-follow','review-controls-synthetic','analysis-smoke','compact-three','static-three','compact-static','duration','projects','projects-en','review-en','match-en','clips-en','settings-en','settings-tw','support','trim'){
+ if($passed.Count -ne $checks.Count -or $passed.Count -lt 122){$checks; throw 'UI acceptance failed'}
+ foreach($name in 'review','detection','playlist','board','settings','layers','triangle','output','circle-one','circle-three','circle-follow','review-controls-synthetic','analysis-smoke','compact-three','static-three','compact-static','duration','projects','projects-en','review-en','match-en','clips-en','settings-en','settings-tw','support','trim','updates'){
   if((Get-Item -LiteralPath (Join-Path $RunDirectory "$name.png")).Length -lt 10000){throw "No screenshot for $name"}
  }
  if((Get-Item -LiteralPath (Join-Path $RunDirectory 'circle-follow.mp4')).Length -lt 10000){throw 'No circle tracking export'}

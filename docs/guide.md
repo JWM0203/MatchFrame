@@ -1,18 +1,19 @@
 # MatchFrame guide for football coaches
 
-**Released version 0.3.0 · Windows x64**  [Download the Windows installer](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe)  ·  [Project home](../README.md)  ·  [中文手册](guide.zh-CN.md)
+**MatchFrame 0.3.2** · [Windows x64 EXE](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64-setup.exe) · [Apple Silicon DMG](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-macos-arm64.dmg) · [Project home](../README.md) · [中文手册](guide.zh-CN.md)
 
-Features marked **Development build** are available in the development code and are absent from the 0.3.0 installer. Back up your project before trying them. For Apple Silicon, see the [macOS build and launch instructions](macos.md) (in Chinese). On Mac, use `Command` wherever this guide uses `Ctrl`, including when selecting multiple cards.
+On Mac, use `Command` wherever this guide uses `Ctrl`, including when selecting multiple cards. Redo with `Shift + Command + Z`.
 
 For a first session, try [tracking three players](#make-your-first-tracking-video) in a short passage of play. To work through a full recording, start with [reviewing goals and shots](#review-goals-and-shots).
 
 | What you want to do | Where to start |
 | --- | --- |
 | Install the app, switch to English and load video | [First launch](#install-and-switch-to-english) |
+| Check for releases, include Beta builds or install on exit | [Updates and privacy](#updates-and-privacy) |
 | Show the passing triangle around a midfielder | [First tracking video](#make-your-first-tracking-video) |
 | Save the build-up to a shot and trim the clip | [Tagging and trimming](#tag-and-trim-clips) |
-| Organize moves by phase or hold a key frame | Development build · [Custom tags and groups](#custom-tags-and-groups) · [Timed freezes](#timed-freezes) |
-| Add talking points for a match, phase, group or clip | Development build · [Present by phase](#present-by-phase) |
+| Organize moves by phase or hold a key frame | [Custom tags and groups](#custom-tags-and-groups) · [Timed freezes](#timed-freezes) |
+| Add talking points for a match, phase, group or clip | [Present by phase](#present-by-phase) |
 | Draw passing lanes or track a line of defenders | [Fixed drawings](#draw-on-a-frame) · [Live tracking](#track-players) |
 | Set up a formation and rehearse a run | [Tactics board](#use-the-tactics-board) |
 | Lead a team review or share clips | [Playlist](#present-a-playlist) · [Exports](#export-and-share) |
@@ -20,14 +21,30 @@ For a first session, try [tracking three players](#make-your-first-tracking-vide
 
 ## Install and switch to English
 
-1. Download [MatchFrame-0.3.0-windows-x64-setup.exe](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe). Windows 11 x64 with working Windows media components is recommended. The package includes the models and runtime. You can work offline without an account, a server, Python or FFmpeg.
-2. Double-click the EXE. **The installer is in Simplified Chinese.** Leave **创建桌面快捷方式** checked for a desktop shortcut. Click **安装** (Install). Leave the launch option checked and click **完成** (Finish). Look for **MatchFrame 足球复盘** in the Start menu or on the desktop.
-3. On the welcome screen, click the gear at the top right. If a project is already open, use the gear at the bottom left and select **常规** (General). In the **界面语言** (Language) row, choose **English**, then click **Save** (保存). The interface previews your choice. Simplified and Traditional Chinese are also available. Your own team names, titles and notes stay as entered.
-4. Click **Open match video** or drop a local MP4 into the window. Wait while MatchFrame checks the source file. Bring your own footage. The release includes no match recording. Choose **Tactics board** to work without video.
+Choose the package for your computer. Both installers include the models and runtime. You can analyze video offline without a MatchFrame account or server.
 
-The installer uses the current Windows account and installs to `%LOCALAPPDATA%\Programs\MatchFrame`. This release is unsigned. Download it from the [v0.3.0 release](https://github.com/JWM0203/MatchFrame/releases/tag/v0.3.0) and compare the file with [SHA256SUMS.txt](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/SHA256SUMS.txt) if you want to verify the download.
+- **Windows x64.** Download the [EXE installer](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64-setup.exe). Windows 11 x64 with working Windows media components is recommended. In the Simplified Chinese installer, leave **创建桌面快捷方式** checked for a desktop shortcut. Click **安装** (Install), then **完成** (Finish). Open **MatchFrame 足球复盘** from the Start menu or desktop. The default location is `%LOCALAPPDATA%\Programs\MatchFrame`.
+- **Mac with Apple silicon.** Download the [DMG](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-macos-arm64.dmg), open it and drag MatchFrame into Applications. Eject the disk image and open MatchFrame from Applications. See [Mac build and test notes](macos.md) (in Chinese).
+- **Windows portable.** Extract the entire [ZIP](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64.zip) to a new folder. Keep the `models` folder beside `MatchFrame.exe`. The portable and installed editions share projects and preferences for the same Windows account.
 
-For the [portable ZIP](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64.zip), extract the entire archive before opening `MatchFrame.exe`. Keep the `models` folder beside it. The portable and installed editions share projects and preferences for the same Windows account.
+The Windows installer has no publisher signature. The Mac app is ad hoc signed and has not been notarized by Apple. Download from [the official release](https://github.com/JWM0203/MatchFrame/releases/tag/v0.3.2) and compare the package's SHA-256 hash with [SHA256SUMS.txt](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/SHA256SUMS.txt).
+
+1. On the welcome screen, click the gear at the top right. If a project is already open, use the gear at the bottom left and select **常规** (General). In the **界面语言** (Language) row, choose **English**, then click **Save** (保存). The interface previews your choice. Simplified and Traditional Chinese are also available. Your own team names, titles and notes stay as entered.
+2. Click **Open match video** or drop a local MP4 into the window. Wait while MatchFrame checks the source file. Bring your own footage. The release includes no match recording. Choose **Tactics board** to work without video.
+
+### Updates and privacy
+
+If you have an older version, save your work, quit the app and install 0.3.2 manually once. For future updates, open **Settings → Updates**. You can check immediately or change the preferences below and click **Save**.
+
+| Preference | What happens |
+| --- | --- |
+| Release channel | Stable releases only by default. Include Beta to also see preview builds. Back up your project before trying a Beta. |
+| Automatic checks | On by default. MatchFrame checks GitHub on launch at most once every 24 hours. A reminder lets you keep reviewing the match when an update is available. |
+| Automatic updates | Off by default. When enabled, MatchFrame downloads the package in the background, checks the signed release information and verifies the file. It waits until you save your work and quit normally to install it. On Windows, hiding the window in the tray leaves the app running. Right-click the tray icon to quit. |
+
+Automatic installation requires the Windows installer edition or a writable Mac app at `/Applications/MatchFrame.app` or `~/Applications/MatchFrame.app`. If you use the portable edition, installed elsewhere or see a verification error, download a fresh package from [Releases](https://github.com/JWM0203/MatchFrame/releases) and follow the installation steps above.
+
+Update checks and downloads send ordinary requests to GitHub, which sees network information such as your IP address. MatchFrame keeps your videos, projects and notes on your computer. For offline use, leave automatic updates off and disable automatic checks.
 
 ### Choose a recording
 
@@ -70,7 +87,7 @@ Open **Settings → Clips** to change the labels and time windows of the first f
 
 ### Custom tags and groups
 
-**Development build.** To review cutbacks from the left, create a group called “Left wing” and a tag called “Cutback”. You can then use the same tag for a cutback on the right.
+To review cutbacks from the left, create a group called “Left wing” and a tag called “Cutback”. You can then use the same tag for a cutback on the right.
 
 1. In the right panel of **Review**, select **Attack → + Group**. Enter “Left wing” and click **Create group**. **Defense** and **Transition** each have their own groups too.
 2. Pause on the pass. Click **+ New tag**, enter “Cutback”, set **Before** to 8 seconds and **After** to 4 seconds, then click **Create and tag**. The first clip appears immediately under **Attack → Left wing**.
@@ -81,7 +98,7 @@ To organize an existing clip, select its card and click it again. Choose a desti
 
 ### Timed freezes
 
-**Development build.** To show the space available before a pass, pause just before the ball leaves the player's foot. Click the seconds beside **Freeze**, choose 5 seconds, then click **Freeze** or press `M`. The initial duration is 3 seconds. Pick 1, 2, 3, 5 or 10 seconds, or use **Custom** for any whole number from 1 to 30.
+To show the space available before a pass, pause just before the ball leaves the player's foot. Click the seconds beside **Freeze**, choose 5 seconds, then click **Freeze** or press `M`. The initial duration is 3 seconds. Pick 1, 2, 3, 5 or 10 seconds, or use **Custom** for any whole number from 1 to 30.
 
 To change a single freeze, select its card, click it again, adjust **Freeze duration** and save. Pressing `M` on an existing freeze also opens the editor. Move back a few seconds and press `Space` to check the result. During normal playback and presentations, the picture holds and the sound pauses. Playback resumes automatically. Press `Space` during the hold to continue early.
 
@@ -201,16 +218,16 @@ Calibration belongs to the current still. Recalibrate after the camera moves. Ch
 
 ## Present a playlist
 
-**Version 0.3.0** uses a list of bookmarked clips. In the development build you can also [present by phase](#present-by-phase) directly from your tagged clips.
+Use bookmarks to choose your own order, or [present by phase](#present-by-phase) directly from your tagged clips.
 
 1. Click the bookmark beside a card to add or remove it. Alternatively, `Ctrl`-click several cards and choose **Add all**.
-2. Open **Playlist**. Drag cards or use the move buttons to reorder them. Removing an item from the playlist keeps the original event.
+2. Open **Playlist**, select **Saved** and choose **All** in the phase row. Drag cards or use the move buttons to reorder them. Removing an item from the playlist keeps the original event.
 3. Click **Play playlist**. Playback starts at the beginning of the first clip. When it reaches a key moment with a fixed drawing or player foot marker, it pauses for discussion. Press `Space` to continue. A tracking layer alone does not trigger this pause.
 4. Use the arrow keys or `Page Up` and `Page Down` to change clips. Press `Esc` to leave focus view. To prepare a planned pause, click an event card in Review and draw on its exact key frame.
 
 ### Present by phase
 
-**Development build.** **Playlist** shares the phases and groups you created in **Review**. With no bookmarks, you can start with the manually tagged and confirmed clips in time order. When you have bookmarks, choose **All** beside **Playlist order** for that chronological list or **Saved** for the clips you bookmarked in your chosen order. To rearrange the bookmarks, choose **Saved**, then select **All** in the phase row below.
+**Playlist** shares the phases and groups you created in **Review**. With no bookmarks, you can start with the manually tagged and confirmed clips in time order. When you have bookmarks, choose **All** beside **Playlist order** for that chronological list or **Saved** for the clips you bookmarked in your chosen order. To rearrange the bookmarks, choose **Saved**, then select **All** in the phase row below.
 
 Check the upper-left corner of each thumbnail for **Video** or **Still**. The latter includes the hold duration in seconds. Cards show the first line of the clip note. Hover over a card to read the full note.
 
@@ -239,50 +256,52 @@ Open **Export** at the top right. Video exports require the linked source. Wait 
 | **Events CSV** | All events in the project in time order, including action, team, number, timing, playlist order and notes. List filters do not limit this table. |
 | **Backup** | An editable `.mfcase` with annotations and saved stills. Keep the original video separately. |
 
-**Hold drawings** defaults to 2 seconds. Choose **None**, 1, 2, 3 or 5 seconds. In **Review MP4**, each frame with fixed drawings or player foot markers in the exported range gains that much time, filled with silence. Tracking alone does not create holds. The eye button affects the preview and Frame PNG. Use **Clip MP4** for clean video.
+**Other drawings** defaults to 2 seconds. Choose **None**, 1, 2, 3 or 5 seconds. In **Review MP4**, this applies to frames with fixed drawings or player foot markers. A freeze marked with `M` keeps its own duration even when you choose **None**. A frame with both a drawing and a freeze pauses only once. The extra time is silent. Tracking alone does not create holds. The eye button affects the preview and Frame PNG. Use **Clip MP4** for clean video.
 
-**Development build.** **Other drawings** controls frames with drawings that have no explicit freeze. Choosing **None** still preserves the duration of each freeze marked with `M`. **Events CSV** also includes the clip type, phase, group, freeze duration and coaching notes at each level. Check the notes before sharing the table.
+**Events CSV** also includes the clip type, phase, group, freeze duration and coaching notes at each level. Check the notes before sharing the table.
 
 ### Export just the goals
 
-1. In **Review**, clear the search field, then choose **Goal** above the list or in the funnel menu. Check for false alarms and missing goals. For a smaller set, `Ctrl`-click the cards you want.
+1. In **Review**, clear the search field and select **All** in the phase row, then choose **Goal** above the list or in the funnel menu. Check for false alarms and missing goals. For a smaller set, `Ctrl`-click the cards you want.
 2. Open **Export → Clips by type MP4**. Check the scope, total and pending count. **Pending clips within the chosen scope will be exported.**
 3. Choose a parent folder. Open the new `比赛切片` (match clips) folder and inspect `进球` (goals) and `片段索引.csv` (clip index). The index lists files, categories, start times, key moments, end times and review status. Another export to the same location gets a numbered folder.
 
-In **Review**, a multi-selection takes priority over the current filters. With neither applied, the batch contains all events. Clicking a single card for playback leaves the batch scope unchanged. To export just that event as a batch, `Ctrl`-click it and check that the count is one.
+In **Review**, the batch includes visible clips that match the phase, group, action and search filters. A multi-selection narrows that set further. With all filters cleared and no multi-selection, the batch contains all events. Clicking a single card for playback leaves the batch scope unchanged. To export just that event as a batch, `Ctrl`-click it and check that the count is one.
 
-In **Playlist**, version 0.3.0 numbers the entire bookmark queue in playlist order. The development build numbers the clips in the current list, including any phase or group filter. Both organize the files into folders by action. For annotated clips, use **Review MP4** one range at a time.
+In **Playlist**, batch export numbers clips in the order shown, including any phase or group filter. Files are organized into folders by action. For annotated clips, use **Review MP4** one range at a time.
 
 ## Save, back up and relink
 
 Click the project name at the top left or press `Ctrl + O` for **Files**. Open a project, browse **Recent**, choose **Show folder**, relink a source or make a backup. Reopening the same video path reuses a matching recent project if its file is still available. Removing an entry from Recent leaves the project on disk.
 
-| Location | Contents |
+On Windows, look in `%LOCALAPPDATA%\MatchFrame`. On Mac, open `~/Library/Application Support/MatchFrame` using **Finder → Go → Go to Folder**.
+
+| Within that folder | Contents |
 | --- | --- |
-| `%LOCALAPPDATA%\MatchFrame\Projects` | Default folder for new `.mfcase` project files |
-| `%LOCALAPPDATA%\MatchFrame\settings.json` | Interface, detection and window preferences |
-| `%LOCALAPPDATA%\MatchFrame\recent.json` | Recently opened projects |
+| `Projects` | Default folder for new `.mfcase` project files |
+| `settings.json` | Interface, detection, window and update preferences |
+| `recent.json` | Recently opened projects |
 
 MatchFrame saves automatically. Press `Ctrl + S` and check for **Saved** at the top before moving your work. For another computer, choose **Back up** and copy both the backup and the original recording. Open the backup on the other computer. If it says **Unlinked**, use **Relink video** and pick the same source file. With the backup alone you can inspect saved stills and notes. Full playback and video export require the source.
 
 Projects may include source paths, player details and notes. Review these before sharing a project externally. Some file and folder names, CSV headers and export labels remain in Chinese even with the interface set to English.
 
-Under **Settings → General** you can reopen the last project, show a taskbar button or minimize to the tray on close. Closing the window exits by default. With tray mode enabled, use the tray icon to restore the window or right-click it to exit. Save and exit fully before upgrading. Uninstalling keeps projects, source recordings and personal settings.
+Under **Settings → General**, choose whether to reopen the last project. Windows also lets you show a taskbar button or minimize to the tray on close. Closing the window exits by default. With tray mode enabled, use the tray icon to restore the window or right-click it to exit. Save and exit fully before upgrading. Uninstalling keeps projects, source recordings and personal settings.
 
 ## Troubleshooting
 
 | Symptom | First checks |
 | --- | --- |
-| A video fails to open or export | Check Windows media components and the [recording format](#choose-a-recording). Try a short range, a writable folder and a new filename. |
+| A video fails to open or export | Check the [recording format](#choose-a-recording) and, on Windows, the system media components. Try a short range, a writable folder and a new filename. |
 | No Triangle option | Select exactly three players in one frame. Look for three numbered rings. Choose Live for tracking. |
 | No boxes or the model fails to load | Try a clearer frame, Accurate and All. With the portable build, extract the entire ZIP and keep the runtime and model files in `models`. |
 | Tracking stops early or swaps players | Look for a cut, an obstruction, similar shirts or a player leaving the frame. Trim the track and restart where the players separate. |
-| The Review MP4 is longer or shorter than expected | Check the gold range, the active green track and drawing holds. In the development build, also check the duration on each still. |
-| Clips seem to have disappeared | Return to **Review**, clear search and select **All actions**. In the development build, select **All** in the phase row too. |
+| The Review MP4 is longer or shorter than expected | Check the gold range, the active green track and drawing holds. Also check the duration on each still. |
+| Clips seem to have disappeared | Return to **Review**, clear search and select **All actions**. Select **All** in the phase row too. |
 | The project is open in another window | Check the tray and any installed or portable instances. Save and close the original window first. |
 | The status says Unsaved | Keep the window open. Check write access and available storage, press `Ctrl + S` again and confirm that saving succeeds before exiting. |
 
-For unresolved issues, include your MatchFrame version, Windows version, video properties, timestamp, steps and observed behavior in a [GitHub issue](https://github.com/JWM0203/MatchFrame/issues). Remove personal details and local paths. Share only footage you have permission to publish. The heart at the top right opens optional support via Alipay or WeChat Pay.
+For unresolved issues, include your MatchFrame version, operating system version, video properties, timestamp, steps and observed behavior in a [GitHub issue](https://github.com/JWM0203/MatchFrame/issues). Remove personal details and local paths. Share only footage you have permission to publish. The heart at the top right opens optional support via Alipay or WeChat Pay.
 
 ## Keyboard and mouse shortcuts
 
@@ -294,7 +313,7 @@ Press `F1` for the in-app list. If shortcuts stop working, finish text entry or 
 | `Space`, `,`, `.` | Play or pause, previous frame, next frame |
 | `←`, `→` or `Page Up`, `Page Down` | Skip five seconds in Review or change clips in Playlist |
 | `1`–`4`, `M` | Tag an action, freeze a frame |
-| `5` | Development build · In Review, reuse the latest custom tag or create your first one |
+| `5` | In Review, reuse the latest custom tag or create your first one |
 | `I`, `O` | Set in and out points |
 | `C`, `P`, `V` | Ring or pick, detect, select and adjust |
 | `A`, `D`, `R`, `S`, `T` | Pass, run, area, field of view, text |

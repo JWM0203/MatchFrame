@@ -30,7 +30,7 @@ elseif($env:RUSTFLAGS){$options=@($env:RUSTFLAGS -split '\s+' | Where-Object Len
 $env:CARGO_ENCODED_RUSTFLAGS=$options -join [char]31
 $binary=Join-Path $targetRoot 'release\MatchFrame.exe'
 $meta=Get-Content -Encoding utf8 -Raw Cargo.toml
-if($meta -notmatch '(?m)^version = "([0-9.]+)"'){throw 'Missing version'}
+if($meta -notmatch '(?m)^version = "([0-9.]+(?:-beta\.[0-9]+)?)"'){throw 'Missing version'}
 $version=$Matches[1];$prefix="MatchFrame-$version-windows-x64"
 $dist=Join-Path $root 'dist'
 $null=New-Item -ItemType Directory -Force -Path $dist

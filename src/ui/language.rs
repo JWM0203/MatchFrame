@@ -30,6 +30,33 @@ pub(super) fn tr(s: &str) -> &str {
         return s;
     }
     let (english, traditional) = match s {
+        // Software updates
+        "更新" => ("Updates", "更新"),
+        "更新通道" => ("Update channel", "更新通道"),
+        "正式版" => ("Stable", "正式版"),
+        "正式版 ＋ Beta" => ("Stable + Beta", "正式版 ＋ Beta"),
+        "自动检查更新" => ("Check automatically", "自動檢查更新"),
+        "启动时检查 GitHub，每 24 小时最多一次" => ("Check GitHub on launch, at most once every 24 hours", "啟動時檢查 GitHub，每 24 小時最多一次"),
+        "自动更新" => ("Automatic updates", "自動更新"),
+        "后台下载并校验，完全退出后安装" => ("Download and verify in the background. Install on full exit.", "背景下載並驗證，完全退出後安裝"),
+        "请到 GitHub 发布页手动更新" => ("Update manually from GitHub releases", "請到 GitHub 發布頁手動更新"),
+        "请先开启自动检查更新" => ("Enable automatic checks first", "請先開啟自動檢查更新"),
+        "版本检查" => ("Version check", "版本檢查"),
+        "正在检查更新" => ("Checking for updates…", "正在檢查更新"),
+        "已是最新版本" => ("Up to date", "已是最新版本"),
+        "更新检查或下载失败" => ("Update check or download failed", "更新檢查或下載失敗"),
+        "安装失败，请手动更新" => ("Install failed. Update manually.", "安裝失敗，請手動更新"),
+        "发现新版本" => ("New version", "發現新版本"),
+        "正在下载" => ("Downloading", "正在下載"),
+        "退出后安装" => ("Install on exit", "退出後安裝"),
+        "GitHub 发布页" => ("GitHub releases", "GitHub 發布頁"),
+        "取消更新" => ("Cancel update", "取消更新"),
+        "检查更新" => ("Check now", "檢查更新"),
+        "下载更新" => ("Download update", "下載更新"),
+        "保存后应用更新设置" => ("Save to apply update settings", "儲存後套用更新設定"),
+        "查看更新" => ("View update", "查看更新"),
+        "关闭提醒" => ("Dismiss reminder", "關閉提醒"),
+
         // Coaching and timed stills
         "进攻" => ("Attack", "進攻"),
         "转换" => ("Transition", "轉換"),

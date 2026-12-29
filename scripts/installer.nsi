@@ -23,7 +23,11 @@ InstallDir "$LOCALAPPDATA\Programs\MatchFrame"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
-VIProductVersion "${VER}.0"
+; Keep the full release identifier in strings, including a possible beta suffix.
+!ifndef NUMVER
+ !searchparse "${VER}-" "" NUMVER "-"
+!endif
+VIProductVersion "${NUMVER}.0"
 VIAddVersionKey "ProductVersion" "${VER}"
 VIAddVersionKey "ProductName" "MatchFrame"
 VIAddVersionKey "FileDescription" "MatchFrame · 足球复盘"
@@ -34,6 +38,7 @@ Var Desk
 Var Smoke
 Var Registration
 Var Destination
+Var FromVersion
 !macro roots
  SetShellVarContext current
  SetRegView 64
@@ -78,6 +83,21 @@ Function .onInit
   Abort
  ${EndIf}
  StrCpy $INSTDIR "$Destination"
+ StrCpy $FromVersion ""
+ ${GetParameters} $0
+ ClearErrors
+ ${GetOptions} $0 "/UPDATE" $1
+ ${IfNot} ${Errors}
+  IfSilent 0 invalid
+  ${GetOptions} $0 "/FROM=" $FromVersion
+  IfErrors invalid
+  StrCmp $FromVersion "" invalid
+ ${EndIf}
+ ClearErrors
+ Return
+ invalid:
+ SetErrorLevel 3
+ Abort
 FunctionEnd
 
 ; Never delete or overwrite a link which points to another application.
@@ -139,6 +159,12 @@ Section "MatchFrame ${VER} 与开始菜单快捷方式" Main
  ReadRegStr $0 HKCU "$Registration" "InstallLocation"
  StrCmp $0 "" fresh
  !insertmacro checkOwnership occupied
+ ${If} $FromVersion != ""
+  ; Never apply a pending update after a repair, removal or other upgrade.
+  StrCmp $1 "$FromVersion" 0 occupied
+  IfFileExists "$INSTDIR\MatchFrame.exe" 0 occupied
+  IfFileExists "$INSTDIR\Uninstall.exe" 0 occupied
+ ${EndIf}
  ${VersionCompare} "$1" "0.2.0" $3
  ${If} $3 = 2
   !insertmacro requireUnusedSpotting
@@ -158,6 +184,7 @@ Section "MatchFrame ${VER} 与开始菜单快捷方式" Main
  !insertmacro verifyWritable "models\rf-detr-medium.uint8.onnx"
  Goto install
  fresh:
+ StrCmp $FromVersion "" 0 occupied
  IfFileExists "$INSTDIR\MatchFrame.exe" occupied
  IfFileExists "$INSTDIR\Uninstall.exe" occupied
  IfFileExists "$INSTDIR\matchframe.install" occupied
@@ -204,6 +231,8 @@ Section "MatchFrame ${VER} 与开始菜单快捷方式" Main
  WriteRegDWORD HKCU "$Registration" "NoModify" 1
  WriteRegDWORD HKCU "$Registration" "NoRepair" 1
  IfErrors failed
+ ; The installed path is unchanged. Respect removed or customized shortcuts.
+ StrCmp $FromVersion "" 0 done
  Push "$Menu"
  Call InstallLink
  Goto done
@@ -213,8 +242,10 @@ Section "MatchFrame ${VER} 与开始菜单快捷方式" Main
  done:
 SectionEnd
 Section "创建桌面快捷方式" Desktop
- Push "$Desk"
- Call InstallLink
+ ${If} $FromVersion == ""
+  Push "$Desk"
+  Call InstallLink
+ ${EndIf}
 SectionEnd
 Function un.onInit
  !insertmacro roots

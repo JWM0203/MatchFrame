@@ -81,6 +81,7 @@ impl Coach {
                 125 => Some("support"),
                 127 => Some("projects"),
                 131 => Some("trim"),
+                138 => Some("updates"),
                 _ => None,
             };
             if let Some(name) = name {
@@ -606,11 +607,10 @@ impl Coach {
             14 => {
                 q.check(
                     &format!("Nano on demo frame: {} candidates", self.raw.len()),
-                    // Media Foundation and FFmpeg differ slightly in YUV conversion.
-                    // Check our measured per-backend count AND actual player coverage.
+                    // Both HD video paths must retain the candidate count and player coverage.
                     self.detect
                         && !self.detail
-                        && self.raw.len() == if cfg!(target_os = "macos") { 19 } else { 20 }
+                        && self.raw.len() == 20
                         && [[0.630659, 0.647653], [0.408513, 0.728092]]
                             .iter()
                             .all(|&p| self.raw.iter().any(|b| b.inside(p))),
@@ -1615,6 +1615,42 @@ impl Coach {
                 self.mode(Mode::Video);
                 self.seek(t);
                 self.changed();
+            }
+            135 => self.show_settings(),
+            136 => q.control(ctx, "tab-updates"),
+            137 => {
+                q.check(
+                    "updates tab and safe defaults",
+                    self.settings_tab == 3
+                        && self.prefs.updates.check
+                        && !self.prefs.updates.auto
+                        && !self.prefs.updates.beta,
+                );
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            }
+            138 => q.control(ctx, "updates-beta"),
+            139 => {
+                q.check(
+                    "Beta remains a draft",
+                    self.prefs_draft.updates.beta && !self.prefs.updates.beta,
+                );
+                q.control(ctx, "updates-check")
+            }
+            140 => {
+                q.check(
+                    "checking can be disabled",
+                    !self.prefs_draft.updates.check && !self.prefs_draft.updates.auto,
+                );
+                q.control(ctx, "prefs-save");
+            }
+            141 => {
+                let saved = std::fs::read(root().join("settings.json"))
+                    .ok()
+                    .and_then(|p| serde_json::from_slice::<Prefs>(&p).ok());
+                q.check(
+                    "saved update policy survives reload",
+                    saved.is_some_and(|v| v.updates.beta && !v.updates.check && !v.updates.auto),
+                );
                 return true;
             }
             _ => return true,

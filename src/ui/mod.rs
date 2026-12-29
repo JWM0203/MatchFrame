@@ -35,6 +35,7 @@ use matchframe::{
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Prefs {
+    updates: crate::update::Options,
     language: Language,
     detail: bool,
     turf: bool,
@@ -45,6 +46,7 @@ struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            updates: Default::default(),
             language: Language::Zh,
             detail: true,
             turf: true,
@@ -221,6 +223,7 @@ struct Coach {
     settings_tab: usize,
     prefs: Prefs,
     prefs_draft: Prefs,
+    updates: crate::update::Updater,
     quitting: bool,
     qa: Option<Qa>,
     ink: ink::InkCache,
@@ -266,6 +269,12 @@ impl Coach {
             tray: tray::init(cc, pref.show_taskbar),
             settings_tab: 0,
             prefs: pref.clone(),
+            updates: crate::update::Updater::new(
+                pref.updates,
+                std::env::args_os()
+                    .nth(1)
+                    .is_some_and(|s| s == "--verify-ui"),
+            ),
             prefs_draft: pref.clone(),
             quitting: false,
             draft: p.clone(),
@@ -519,6 +528,10 @@ impl eframe::App for Coach {
             self.measure_ink(ctx, t);
             return;
         }
+        if self.qa.is_none() {
+            self.updates.tick(ctx, self.prefs.updates);
+        }
+        self.update_reminder(ctx);
         self.dialogs(ctx);
         self.status(ctx);
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -540,11 +553,17 @@ impl eframe::App for Coach {
         self.qa_tick(ctx);
     }
     fn on_exit(&mut self) {
+        let safe = self.qa.is_none()
+            && self.exporter.is_none()
+            && !self.clips.scanning()
+            && self.sheet != Sheet::Quit;
         self.clips.stop();
         self.stop_follow();
         self.pause();
         self.flush_stills();
-        let _ = self.save();
+        if self.save().is_ok() && !self.dirty && safe {
+            self.updates.exit();
+        }
     }
 }
 pub fn run() -> eframe::Result<()> {

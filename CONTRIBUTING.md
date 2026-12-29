@@ -1,5 +1,7 @@
 # Contributing to MatchFrame
 
+For Apple Silicon, see the [macOS build and DMG checks](docs/macos.md). The commands below target Windows.
+
 Use a Windows 11 x64 desktop with Media Foundation, the Windows SDK, Visual Studio Build Tools with the C++ desktop workload and the stable Rust MSVC toolchain. The 0.3.0 build was tested with Rust 1.95.0. Run the commands below in PowerShell 7.2 or later at the repository root.
 
 ## Build and test a clean checkout
@@ -72,9 +74,17 @@ $work = Join-Path $env:TEMP ("MatchFrame-pack-" + [guid]::NewGuid())
 pwsh -NoProfile -File .\scripts\package.ps1 -MakeNSIS $nsis -Python $python -WorkRoot $work
 ```
 
-The script checks formatting, runs Clippy and the default tests, remaps Rust build paths, checks the Windows version, verifies the model hashes and builds the installer from the extracted ZIP. A dedicated smoke install uses temporary shortcuts, a test profile and an isolated test registration. It exercises installation, repair, upgrade, collision handling and removal. Wait for a previous smoke test to finish before starting another. For a complete release check, pass `-WithMatchFixtures` in the shell with the benchmark inputs and variables above. That option adds the media tests and 118 native UI checks. The script writes the ZIP, setup EXE and `SHA256SUMS.txt` to `dist/`.
+The script checks formatting, runs Clippy and the default tests, remaps Rust build paths, checks the Windows version, verifies the model hashes and builds the installer from the extracted ZIP. A dedicated smoke install uses temporary shortcuts, a test profile and an isolated test registration. It exercises installation, repair, upgrade, collision handling and removal. Wait for a previous smoke test to finish before starting another. For a complete release check, pass `-WithMatchFixtures` in the shell with the benchmark inputs and variables above. That option adds the media tests and 122 native UI checks. The script writes the ZIP, setup EXE and `SHA256SUMS.txt` to `dist/`.
 
 With the match fixtures available, `scripts/test-drawing.ps1` and `scripts/test-follow-memory.ps1` accept `-Executable` and a fresh absolute `-RunDirectory`. These probes measure drawing submission time and the application's sampled process memory. Report the input, hardware and test scope with any performance figures.
+
+## Compare tracking and sign an update
+
+With the original 25 fps match fixtures and both detection models available, run `cargo run --locked --release --example follow_compare -- medium` and repeat with `nano`. An optional second argument names a directory for the picked boxes and timed foot positions. Each run starts at six seconds. Compare matching inputs and inspect player identity in the video. Time until the tracker stops alone does not measure accuracy.
+
+Maintainers should use stable tags like `v0.3.2` or prerelease tags like `v0.3.3-beta.1`. Mark only the latter as GitHub prereleases. Put the tested Windows setup EXE, portable ZIP and Apple Silicon DMG together with a fresh `SHA256SUMS.txt` containing one lowercase SHA-256 digest, two spaces and an exact filename per line. On the original Windows signing account, run `python -B scripts/sign-update.py <release-directory>` with Python 3.11+, cryptography and pywin32. The signing key stays in the local Windows profile under DPAPI protection. Never commit or upload it. The public key in `src/update/public-key.txt` must match previously shipped clients.
+
+Upload the three packages, the unchanged manifest and `SHA256SUMS.txt.sig` together. Check the public release from both systems by setting `MATCHFRAME_VERIFY_PUBLIC_RELEASE` to the bare version, then running `cargo test --locked --release --bin MatchFrame optional_live_public_release_test -- --nocapture` on that version of the source.
 
 ## Submit a change
 

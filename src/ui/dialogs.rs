@@ -460,6 +460,8 @@ impl Coach {
                             }))
                             .clicked()
                         {
+                            // An explicit discard/abort is not a clean update boundary.
+                            self.updates.discard_on_abort();
                             self.clips.stop();
                             if let Some(job) = &self.exporter {
                                 job.cancel.store(true, Ordering::Relaxed);

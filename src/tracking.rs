@@ -250,6 +250,7 @@ struct Track {
     aspect: f32,
     velocity: P,
     kit: Option<Kit>,
+    navy: bool,
     initial: Patch,
     recent: Patch,
 }
@@ -277,6 +278,9 @@ impl Track {
             .sample(img, aspect)
             .ok_or_else(|| anyhow::anyhow!("球员靠近边界或缺少可跟踪的特征"))?;
         let kit = Kit::read(&initial);
+        // Weak blue evidence cannot safely rank individual candidate patches.
+        // Keep it only to veto a patch drifting onto paint once the shirt leaves.
+        let navy = kit.is_none() && Kit { hot: 2, cold: 0 }.evidence(&initial, 25., 5.) >= 10;
         initial.normalize();
         let recent = initial.clone();
         Ok(Self {
@@ -285,6 +289,7 @@ impl Track {
             aspect,
             velocity: [0.; 2],
             kit,
+            navy,
             initial,
             recent,
         })
@@ -299,6 +304,31 @@ impl Track {
         (px, py, radius, step)
     }
 
+    fn supported(&self, img: &impl Surface) -> bool {
+        if !self.navy {
+            return true;
+        }
+        let r = 0.45;
+        let p = self.pose;
+        let mut n = 0;
+        for j in -8..=6 {
+            for i in -10..=10 {
+                let x = (p.x + i as f32 * p.h * r / 10.).round() as usize;
+                let y = (p.y + j as f32 * p.h / 16.).round() as usize;
+                if x >= img.width() as usize || y >= img.height() as usize {
+                    continue;
+                }
+                let [red, green, blue] = img.color(x, y).map(i32::from);
+                if blue - red >= 21 && blue - green >= 2 {
+                    n += 1;
+                    if n >= 4 {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
     fn advance(&mut self, img: &impl Surface) -> bool {
         self.try_match(img, false)
     }
@@ -544,6 +574,9 @@ impl Session {
                     if speed < 0.08 * track.pose.h || !track.try_match(img, true) {
                         return Ok(ControlFlow::Break(StopReason::Lost));
                     }
+                }
+                if !track.supported(img) {
+                    return Ok(ControlFlow::Break(StopReason::Lost));
                 }
             }
             self.interval = interval;

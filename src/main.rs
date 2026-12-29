@@ -1,6 +1,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod ui;
+mod update;
 fn main() {
+    if update::entry() {
+        return;
+    }
     if let Err(e) = ui::run() {
         let p = matchframe::storage::root();
         let _ = std::fs::create_dir_all(&p);

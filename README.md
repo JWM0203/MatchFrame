@@ -1,5 +1,3 @@
-**macOS (Apple Silicon):** See the [DMG build and test instructions](docs/macos.md). The upstream EXE and ZIP below are Windows builds.
-
 <div align="center">
 
 <img src="assets/icon.png" width="76" alt="MatchFrame">
@@ -13,11 +11,11 @@ Player tracking · Moving lines and triangles · Freeze-frame drawings · Tactic
 <a href="https://github.com/JWM0203/MatchFrame/releases/latest"><img src="https://img.shields.io/github/v/release/JWM0203/MatchFrame?style=flat-square&color=168970" alt="Latest version"></a>
 <a href="https://github.com/JWM0203/MatchFrame/stargazers"><img src="https://img.shields.io/github/stars/JWM0203/MatchFrame?style=flat-square&logo=github&color=186f8d" alt="Stars"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-168970?style=flat-square" alt="Source license"></a>
-<a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Rust-Windows%20x64-243333?style=flat-square&logo=rust" alt="Rust desktop app"></a>
+<a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Rust-Windows%20%7C%20macOS-243333?style=flat-square&logo=rust" alt="Rust desktop app"></a>
 
-### [Download the Windows installer (.exe, 132 MB)](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe)
+### [Windows x64 · EXE](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64-setup.exe)  ·  [Mac · Apple Silicon DMG](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-macos-arm64.dmg)
 
-[简体中文](README.zh-CN.md) · [Coach’s guide](docs/guide.md) · [Portable ZIP](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64.zip) · [Send feedback](https://github.com/JWM0203/MatchFrame/issues/new/choose)
+[简体中文](README.zh-CN.md) · [Coach’s guide](docs/guide.md) · [Windows portable ZIP](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64.zip) · [SHA-256](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/SHA256SUMS.txt) · [Send feedback](https://github.com/JWM0203/MatchFrame/issues/new/choose)
 
 [![Three players tracked in the native Windows app. Click to download the walkthrough.](docs/media/live-en.gif)](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-en-landscape.mp4)
 
@@ -25,16 +23,18 @@ Player tracking · Moving lines and triangles · Freeze-frame drawings · Tactic
 
 </div>
 
-MatchFrame is an offline football video review tool for coaches, analysts and players. Drop in a match, mark a passage of play and show your team when the passing option opened up. Detection, drawing and export run on your PC. No account or server required. English, Simplified Chinese and Traditional Chinese are available.
+MatchFrame is a football video review tool for Windows and Apple Silicon Macs, designed for coaches, analysts and players. Drop in a match, mark a passage of play and show your team when the passing option opened up. Detection, drawing and export run locally, even offline. No account or server required. English, Simplified Chinese and Traditional Chinese are available.
 
 ## Your first clip
 
-1. Run the EXE. The installer is in Simplified Chinese. Select **安装** (Install), then **完成** (Finish). Models and runtime are included. The gear in the top-right corner of the start screen opens **常规 → 界面语言 → English → Save**. You can also start with a blank tactics board.
+1. **Windows** — Run the EXE, select **安装** (Install), then **完成** (Finish). **Mac** — Open the DMG, drag MatchFrame to Applications, eject the disk image and open the app. Both packages include the models. To switch languages, open the gear menu and select **常规 → 界面语言 → English → Save**.
 2. Drop in your recording. Pause with `Space`, choose **Live** on the left, press `P` and pick three players. To mark them manually, press `C` and click at each player’s feet.
 3. Click **Triangle** and let the play run. Click **Stop** to keep the track. Drag the ends of the green bar above the timeline to trim it.
 4. Set the range with `I` and `O`. Choose **Export → Review MP4**. To show the build-up, set the in point a few seconds before the first pass.
 
-Windows 11 x64 with the system media components is recommended. The installer is unsigned. You can verify the [SHA-256 checksums](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/SHA256SUMS.txt). For the portable version, extract the entire ZIP before opening `MatchFrame.exe`. See [setup and media formats](docs/guide.md#install-and-switch-to-english).
+The Windows installer has no publisher signature. The Mac app has an ad hoc signature and has not been notarized by Apple. See [installation and media formats](docs/guide.md#install-and-switch-to-english) and [building for Mac](docs/macos.md) (in Chinese).
+
+**Upgrading from an earlier version?** Install 0.3.2 manually once. In **Settings → Updates**, MatchFrame checks GitHub for stable releases by default. You can turn checks off, include Beta releases or opt into installing verified updates on exit. [How updates work](docs/guide.md#updates-and-privacy)
 
 ## Five ways to explain a move
 
@@ -52,7 +52,8 @@ Windows 11 x64 with the system media components is recommended. The installer is
 ## Turn a full match into a team talk
 
 - **Find the moment.** Scan a match for goal and shot candidates, then check the timing and label. Scoreboard delays, replays and occlusions can lead to false positives and missed events. [Review candidates](docs/guide.md#review-goals-and-shots)
-- **Organize clips.** Tag actions with `1`–`4`, adjust the lead-in and tail, filter by team or action, then order the clips for a presentation. [Tag and trim](docs/guide.md#tag-and-trim-clips)
+- **Organize clips.** Choose Attack, Defense or Transition, add a group like “Left wing” and create a “Cutback” tag. Press `5` to reuse it. [Custom tags and groups](docs/guide.md#custom-tags-and-groups)
+- **Pause for a decision.** Set a [freeze](docs/guide.md#timed-freezes) for 1–30 seconds with `M`, then [review by phase](docs/guide.md#present-by-phase) with notes for the match, phase, group or clip.
 - **Share the result.** Review MP4 includes overlays. Category export creates separate clean clips by event. You can also save stills, tactics diagrams, a CSV event log or an editable project backup. [Export options](docs/guide.md#export-and-share)
 
 ## What to check before sharing

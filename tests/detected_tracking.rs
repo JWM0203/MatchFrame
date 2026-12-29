@@ -56,3 +56,38 @@ fn midfield_triangle_from_live_detections() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires fixtures/match1.mp4"]
+fn navy_shirt_must_not_turn_into_the_halfway_line() -> Result<()> {
+    // Pin the live Medium pick so this regression is independent of inference rounding.
+    let pick = Candidate {
+        x: 0.40843382,
+        y: 0.72813785,
+        w: 0.0216415,
+        h: 0.06344819,
+        score: 0.8152814,
+    };
+    let mut frames = 0;
+    let reason = follow_stream(
+        Path::new("fixtures/match1.mp4"),
+        6 * SEC,
+        30 * SEC,
+        [pick],
+        &false.into(),
+        |_, points| {
+            frames += 1;
+            if frames == 125 {
+                let [x, y] = points[0];
+                assert!((x * 768. - 492.).hypot(y * 432. - 298.) < 9.);
+            }
+            true
+        },
+    )?;
+    assert_eq!(reason, StopReason::Lost);
+    assert!(
+        (350..=425).contains(&frames),
+        "drift check at frame {frames}"
+    );
+    Ok(())
+}

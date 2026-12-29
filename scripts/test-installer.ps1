@@ -22,8 +22,10 @@ $actual=@(Get-ChildItem -LiteralPath $Payload -Recurse -File | ForEach-Object {[
 if(Compare-Object -ReferenceObject $expected -DifferenceObject $actual -CaseSensitive){throw 'Unexpected portable payload'}
 $notices=Get-Content -LiteralPath (Join-Path $Payload 'THIRD-PARTY-NOTICES.txt') -Encoding utf8 -Raw
 if(!$notices.Contains('Yahoo Inc. and Spivak contributors') -or !$notices.Contains('Attribution 4.0 International')){throw 'Missing action spotting attribution or license'}
-function Invoke-SmokeInstall([string]$binary,[int]$expectedCode=0){
- $child=Start-Process -FilePath $binary -ArgumentList '/S /SMOKE' -WindowStyle Hidden -PassThru -Wait
+function Invoke-SmokeInstall([string]$binary,[int]$expectedCode=0,[string]$fromVersion=''){
+ $arguments='/S /SMOKE'
+ if($fromVersion){$arguments+=" /UPDATE /FROM=$fromVersion"}
+ $child=Start-Process -FilePath $binary -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
  if($child.ExitCode -ne $expectedCode){throw "NSIS exit code $($child.ExitCode), expected $expectedCode for $binary"}
 }
 function Assert-UserData{
@@ -38,6 +40,9 @@ try{
  $null=New-Item -ItemType Directory -Path $profileDir,$homeDir
  [IO.File]::WriteAllText($sentinel,'{"turf":false}')
  [IO.File]::WriteAllText($foreign,'keep')
+ Invoke-SmokeInstall $Installer 3 '0.3.0'
+ if((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $key)){throw 'Automatic update installed without an existing owner'}
+ 'PASS update refused a fresh installation'
  # A colliding file must survive even when the target app is absent.
  [IO.File]::WriteAllText($remove,'unrelated')
  Invoke-SmokeInstall $Installer 3
@@ -78,15 +83,44 @@ try{
   }
   "PASS isolated install $pass, $($expected.Count) payloads, test registration and shell links"
  }
- # A repurposed shortcut must survive both repair and removal.
+ $marker=Join-Path $homeDir 'matchframe.install'
+ $originalMarker=[IO.File]::ReadAllBytes($marker)
+ # A stale helper, a changed marker or a second running copy must leave the old payload untouched.
+ $guide=Join-Path $homeDir 'START_HERE.txt'
+ [IO.File]::WriteAllText($guide,'unchanged')
+ $previousVersion='0.3.0-beta.1'
+ try{
+  Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $previousVersion
+  Invoke-SmokeInstall $Installer 3 $previousVersion
+  [IO.File]::WriteAllText($marker,"MatchFrame $previousVersion",[Text.Encoding]::ASCII)
+  Invoke-SmokeInstall $Installer 3 '0.2.2'
+  $lock=[IO.File]::Open($exe,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::None)
+  try{Invoke-SmokeInstall $Installer 3 $previousVersion}finally{$lock.Dispose()}
+  if([IO.File]::ReadAllText($guide) -cne 'unchanged'){throw 'Update wrote to a rejected installation'}
+  'PASS update rejected mismatched records, stale helper and locked executable'
+  Remove-Item -LiteralPath $desk
+  $menuHash=(Get-FileHash -LiteralPath $start).Hash
+  Invoke-SmokeInstall $Installer 0 $previousVersion
+  if((Test-Path -LiteralPath $desk) -or (Get-FileHash -LiteralPath $start).Hash -ne $menuHash){throw 'Update changed shortcut preferences'}
+  if((Get-ItemPropertyValue -LiteralPath $key -Name DisplayVersion) -ne $version -or [IO.File]::ReadAllText($marker) -cne "MatchFrame $version"){throw 'Update version not committed'}
+  if((Get-FileHash -LiteralPath $guide).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Payload 'START_HERE.txt')).Hash){throw 'Update skipped payload'}
+  Assert-UserData
+  'PASS beta upgrade preserves absent desktop shortcut, start menu and user data'
+ }finally{
+  if((Get-ItemPropertyValue -LiteralPath $key -Name DisplayVersion) -eq $previousVersion){
+   Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version
+   [IO.File]::WriteAllBytes($marker,$originalMarker)
+  }
+ }
+ # A repurposed shortcut must survive update, repair and removal.
  $link=$ws.CreateShortcut($desk)
  $link.TargetPath=Join-Path $env:SystemRoot 'System32\notepad.exe'
  $link.Save()
  $preservedHash=(Get-FileHash -LiteralPath $desk).Hash
+ Invoke-SmokeInstall $Installer 0 $version
+ if((Get-FileHash -LiteralPath $desk).Hash -ne $preservedHash){throw 'Update overwrote a foreign link'}
  # Simulate a pre-spotting installation inside the isolated test registration.
  # Matching ownership of the app alone must not grant ownership of new files.
- $marker=Join-Path $homeDir 'matchframe.install'
- $originalMarker=[IO.File]::ReadAllBytes($marker)
  try{
   Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '0.1.1'
   [IO.File]::WriteAllText($marker,'MatchFrame 0.1.1',[Text.Encoding]::ASCII)

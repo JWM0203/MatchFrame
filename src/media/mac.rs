@@ -31,6 +31,10 @@ impl Drop for Process {
 }
 
 fn probe(path: &Path) -> Result<Info> {
+    Ok(probe_display(path)?.0)
+}
+
+fn probe_display(path: &Path) -> Result<(Info, bool)> {
     let output = tool("ffprobe")
         .args([
             "-v",
@@ -83,15 +87,30 @@ fn probe(path: &Path) -> Result<Info> {
             (pair.1 > 0 && (1.0..=240.).contains(&(pair.0 as f64 / pair.1 as f64))).then_some(pair)
         })
         .unwrap_or((30, 1));
-    Ok(Info {
-        w: width as u32,
-        h: height as u32,
-        dur: (duration * SEC as f64).round() as Tick,
-        num,
-        den,
-        audio: streams.iter().any(|stream| stream["codec_type"] == "audio"),
-        rot: 0,
-    })
+    // HD broadcasts without matrix metadata should use the same limited-range
+    // BT.709 conversion for preview, detector input and tracker templates.
+    // Keep FFmpeg's metadata-aware conversion for explicit alternate formats.
+    let native = height >= 720
+        && width % 2 == 0
+        && height % 2 == 0
+        && matches!(video["pix_fmt"].as_str(), Some("yuv420p" | "nv12"))
+        && matches!(
+            video["color_space"].as_str(),
+            None | Some("unknown" | "bt709")
+        )
+        && matches!(video["color_range"].as_str(), None | Some("tv" | "unknown"));
+    Ok((
+        Info {
+            w: width as u32,
+            h: height as u32,
+            dur: (duration * SEC as f64).round() as Tick,
+            num,
+            den,
+            audio: streams.iter().any(|stream| stream["codec_type"] == "audio"),
+            rot: 0,
+        },
+        native,
+    ))
 }
 
 enum FrameMode {
@@ -194,14 +213,17 @@ impl Frames {
 pub struct Video {
     pub info: Info,
     path: PathBuf,
+    native: bool,
     frames: Option<Frames>,
     next: Option<(Tick, Vec<u8>)>,
     last: Option<Frame>,
 }
 impl Video {
     pub fn new(path: &Path) -> Result<Self> {
+        let (info, native) = probe_display(path)?;
         Ok(Self {
-            info: probe(path)?,
+            info,
+            native,
             path: path.into(),
             frames: None,
             next: None,
@@ -225,7 +247,12 @@ impl Video {
         {
             let mut start = (time - (self.info.dt() * 3).max(SEC / 8)).max(0);
             loop {
-                let mut frames = Frames::open(&self.path, &self.info, start, FrameMode::Display)?;
+                let mode = if self.native {
+                    FrameMode::Tracking
+                } else {
+                    FrameMode::Display
+                };
+                let mut frames = Frames::open(&self.path, &self.info, start, mode)?;
                 self.next = frames.read()?;
                 if start == 0 || self.next.as_ref().is_some_and(|(pts, _)| *pts <= time) {
                     self.frames = Some(frames);
@@ -243,8 +270,24 @@ impl Video {
             if end <= time {
                 continue;
             }
-            let img = image::RgbaImage::from_raw(self.info.w, self.info.h, pixels)
-                .context("视频帧不完整")?;
+            let (w, h) = (self.info.w, self.info.h);
+            let img = if self.native {
+                let (y, uv) = pixels.split_at((w * h) as usize);
+                let frame = Nv12 {
+                    w,
+                    h,
+                    y,
+                    uv,
+                    pitch: w as usize,
+                    hd: true,
+                };
+                image::RgbaImage::from_fn(w, h, |x, y| {
+                    let [r, g, b] = frame.rgb(x as usize, y as usize);
+                    image::Rgba([r, g, b, 255])
+                })
+            } else {
+                image::RgbaImage::from_raw(w, h, pixels).context("视频帧不完整")?
+            };
             let frame = Frame {
                 t: pts,
                 len: (end - pts).max(1),

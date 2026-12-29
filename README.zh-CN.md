@@ -1,5 +1,3 @@
-**macOS 本地移植版（Apple Silicon）**：见 [构建与运行](docs/macos.md)。下方 EXE 和 ZIP 为上游 Windows 版本。
-
 <div align="center">
 
 <img src="assets/icon.png" width="76" alt="MatchFrame">
@@ -13,11 +11,11 @@
 <a href="https://github.com/JWM0203/MatchFrame/releases/latest"><img src="https://img.shields.io/github/v/release/JWM0203/MatchFrame?style=flat-square&color=168970" alt="最新版本"></a>
 <a href="https://github.com/JWM0203/MatchFrame/stargazers"><img src="https://img.shields.io/github/stars/JWM0203/MatchFrame?style=flat-square&logo=github&color=186f8d" alt="关注项目"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-168970?style=flat-square" alt="源代码许可"></a>
-<a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Rust-Windows%20x64-243333?style=flat-square&logo=rust" alt="Rust 桌面端"></a>
+<a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Rust-Windows%20%7C%20macOS-243333?style=flat-square&logo=rust" alt="Rust 桌面端"></a>
 
-### [下载 Windows 安装包（EXE，约 132 MB）](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe)
+### [Windows x64 安装包（EXE）](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64-setup.exe)　｜　[Mac 安装包（Apple Silicon，DMG）](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-macos-arm64.dmg)
 
-[English](README.md)　·　[教练使用手册](docs/guide.zh-CN.md)　·　[免安装版](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64.zip)　·　[反馈使用体验](https://github.com/JWM0203/MatchFrame/issues/new/choose)
+[English](README.md)　·　[教练使用手册](docs/guide.zh-CN.md)　·　[Windows 便携版](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/MatchFrame-0.3.2-windows-x64.zip)　·　[SHA-256 校验表](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.2/SHA256SUMS.txt)　·　[反馈使用体验](https://github.com/JWM0203/MatchFrame/issues/new/choose)
 
 [![三名球员的脚下标记与三角区域随跑位变化，点击下载横屏演示](docs/media/live-zh.gif)](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-zh-landscape.mp4)
 
@@ -25,16 +23,17 @@
 
 </div>
 
-　　MatchFrame 是给足球教练、分析师和球员用的 Windows 桌面工具。把比赛拖进来，选一段进攻，给队员看哪一步拉开了空间。识别、绘图和导出都在本机完成，无需账号或服务器。支持简体中文、繁體中文和 English。
+　　MatchFrame 是给足球教练、分析师和球员用的复盘工具，支持 Windows 和搭载 Apple 芯片的 Mac。把比赛拖进来，选一段进攻，给队员看哪一步拉开了空间。识别、绘图和导出都能在本机离线完成，无需账号或服务器。支持简体中文、繁體中文和 English。
 
 ## 第一次用
 
-1. 双击上方的 EXE，点「安装」和「完成」。安装包内含识别模型和运行库，桌面和开始菜单都有入口。也可以直接打开「空白战术板」试摆阵。
+1. Windows 用户双击 EXE，点「安装」和「完成」。Mac 用户打开 DMG，把 MatchFrame 拖到「应用程序」，推出镜像后打开软件。两个安装包都包含识别模型和运行库。
 2. 拖入录像，按空格暂停。左侧选「动态」，按 `P` 识别球员，依次点三个人。也可以按 `C` 直接点脚下。
 3. 点「三角」，播放后观察三个角的变化。点「停止」保留这一段，在时间轴上拖绿色条的两端裁短。
 4. 按 `I` 和 `O` 划出范围，选「导出」→「讲评 MP4」。想保留传球前两秒，就把起点往前挪两秒。
 
-　　建议使用带系统媒体组件的 Windows 11 x64。当前安装包未做代码签名，可对照 [SHA-256 校验表](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/SHA256SUMS.txt) 核验下载。使用便携版时请完整解压，再双击 `MatchFrame.exe`。旧版本升级、语言和媒体格式见[安装说明](docs/guide.zh-CN.md#安装与第一次启动)。
+　　Windows 安装包尚未做发布者签名。Mac 应用采用本机临时签名，尚未经过 Apple 公证。详见[安装与录像格式](docs/guide.zh-CN.md#安装与第一次启动)和 [Mac 构建说明](docs/macos.md)。<br>
+　　**从旧版升级时，请先手动安装一次 0.3.2。** 此后软件默认从 GitHub 检查正式版。打开「设置」→「更新」，可关闭检查、加入 Beta 版或选择在退出时自动安装校验通过的更新。[更新与隐私](docs/guide.zh-CN.md#更新与隐私)
 
 ## 一次进攻，五种讲法
 
@@ -52,7 +51,8 @@
 ## 把整场比赛整理成一次讲评
 
 - **找镜头。** 「全场分析」提供进球和射门候选。逐条回看、修正时间和分类，确认后再交给队员。比分更新、回放和遮挡都可能引起误报或漏报。[复核流程](docs/guide.zh-CN.md#进球和射门复核)
-- **做切片。** 播放时用 `1` 到 `4` 标记动作，可修改前后保留时间。按动作或球队筛选，排出讲评顺序。[片段管理](docs/guide.zh-CN.md#标记与剪取片段)
+- **做切片。** 在「进攻」「防守」「转换」下自建小组，例如在「进攻」下建「左路」，再把「倒三角回传」设成标记。按 `5` 即可复用。[自定义标记与战术分组](docs/guide.zh-CN.md#自定义标记与战术分组)
+- **讲决策。** 在传球前按 `M` [定格](docs/guide.zh-CN.md#定格时长) 1 至 30 秒。讲评时按组回看，还能给整场、大组、小组和片段分别写点评。[分组讲评](docs/guide.zh-CN.md#分组讲评)
 - **交付。** 讲评 MP4 保留绘图和跟随，分类切片按事件分文件夹保存无标注视频。还可以输出战术图、当前帧 PNG、事件 CSV 和可继续编辑的工程备份。[导出范围](docs/guide.zh-CN.md#导出与分享)
 
 ## 识别和跟随的边界

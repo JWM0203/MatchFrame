@@ -9,6 +9,8 @@ if [[ ! -x $media/bin/ffmpeg || ! -x $media/bin/ffprobe || ! -f $media/build.sha
     bash scripts/build-macos-media.sh
 fi
 export PATH="$media/bin:$PATH"
+# Keep local checkout and registry paths out of the published executable.
+export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+${CARGO_ENCODED_RUSTFLAGS}$'\x1f'}--remap-path-prefix=$HOME=home"$'\x1f'"--remap-path-prefix=$PWD=matchframe"
 [[ -f models/libonnxruntime.dylib ]] || bash scripts/macos-models.sh
 echo '530cdb5a0de774677d369a83ec8912b0242e9769acd12d34b61412ee6ae368ae  models/libonnxruntime.dylib' | shasum -a 256 -c -
 bash scripts/test-macos.sh --models
@@ -37,7 +39,7 @@ cat > "$app/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>local.matchframe.desktop</string>
 <key>CFBundleExecutable</key><string>MatchFrame</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleVersion</key><string>${version%%-*}</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleIconFile</key><string>MatchFrame</string>
 <key>NSHighResolutionCapable</key><true/>
