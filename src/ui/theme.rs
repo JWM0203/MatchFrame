@@ -56,11 +56,11 @@ pub fn setup(ctx: &eg::Context) {
     v.panel_fill = PANEL;
     v.extreme_bg_color = BG;
     v.selection.bg_fill = SEL;
-    v.selection.stroke = Stroke::new(1., MINT);
+    v.selection.stroke = Stroke::new(1_f32, MINT);
     v.widgets.active.bg_fill = SEL;
     v.widgets.inactive.weak_bg_fill = MID;
     v.widgets.hovered.weak_bg_fill = EDGE;
-    v.window_stroke = Stroke::new(1., EDGE);
+    v.window_stroke = Stroke::new(1_f32, EDGE);
     style.visuals = v;
     style.spacing.button_padding = vec2(10., 6.);
     style.spacing.item_spacing = vec2(7., 8.);
@@ -160,10 +160,10 @@ pub fn bg(p: &Painter, r: Rect, radius: f32, c: C) {
     p.rect_filled(r, radius, c);
 }
 pub fn edge(p: &Painter, r: Rect, rad: f32, col: C) {
-    p.rect_stroke(r, rad, Stroke::new(1., col), StrokeKind::Inside);
+    p.rect_stroke(r, rad, Stroke::new(1_f32, col), StrokeKind::Inside);
 }
 pub fn rule(p: &Painter, a: Pos2, b: Pos2) {
-    p.line_segment([a, b], Stroke::new(1., EDGE));
+    p.line_segment([a, b], Stroke::new(1_f32, EDGE));
 }
 pub fn hitbox(ui: &mut Ui, r: Rect, tag: &str) -> Response {
     let id = ui.id().with((r.min.x as i32, r.min.y as i32, tag));

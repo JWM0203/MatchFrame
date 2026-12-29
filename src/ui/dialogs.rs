@@ -25,7 +25,7 @@ impl Coach {
                     .fill(PANEL)
                     .inner_margin(18.)
                     .corner_radius(14.)
-                    .stroke(Stroke::new(1., EDGE)),
+                    .stroke(Stroke::new(1_f32, EDGE)),
             )
             .backdrop_color(C::from_black_alpha(150))
             .show(ctx, |ui| {
@@ -57,6 +57,9 @@ impl Coach {
                     Sheet::Out => "导出",
                     Sheet::Settings => "设置",
                     Sheet::Edit => "编辑片段",
+                    Sheet::NewGroup => "新建小组",
+                    Sheet::NewTag => "自定义标记",
+                    Sheet::Comment => self.note_title(),
                     Sheet::Player => "场上对象",
                     Sheet::Text => "画面文字",
                     Sheet::Keys => "快捷键",
@@ -88,10 +91,11 @@ impl Coach {
                 ui.add_space(4.);
                 match self.sheet {
                     Sheet::Open => self.projects(ui, ctx),
+                    Sheet::NewGroup | Sheet::NewTag | Sheet::Comment => self.coaching_dialog(ui),
                     Sheet::Out => {
                         if !self.board() {
                             ui.horizontal(|ui| {
-                                ui.label(tr("图示停留"));
+                                ui.label(tr("其他图示停留"));
                                 for sec in [0, 1, 2, 3, 5] {
                                     ui.selectable_value(
                                         &mut self.hold_seconds,
@@ -150,6 +154,7 @@ impl Coach {
                                 } else if !self.marked.is_empty() {
                                     "已选"
                                 } else if self.clips.filter != ClipFilter::All
+                                    || !self.coach.group.unassigned()
                                     || !self.filter.is_empty()
                                 {
                                     "当前筛选"
@@ -172,9 +177,11 @@ impl Coach {
                             if i == 3 || i == 5 {
                                 if let Some((a, b)) = self.output_bounds(i) {
                                     let holds = if i == 5 {
-                                        self.p.holds(a, b, self.hold_seconds * SEC).len() as Tick
-                                            * self.hold_seconds
-                                            * SEC
+                                        self.p
+                                            .holds(a, b, self.hold_seconds * SEC)
+                                            .iter()
+                                            .map(|h| h.1)
+                                            .sum::<Tick>()
                                     } else {
                                         0
                                     };
@@ -215,24 +222,44 @@ impl Coach {
                         } else {
                             edit_row(ui, "片段名称", &mut self.edit.title);
                         }
-                        ui.horizontal(|ui| {
-                            ui.label(tr("动作　"));
-                            ComboBox::from_id_salt("act")
-                                .selected_text(tr(&self.edit.action))
-                                .show_ui(ui, |ui| {
-                                    for a in &self.p.actions {
-                                        if ui
-                                            .selectable_label(a.key == self.edit.kind, tr(&a.name))
-                                            .clicked()
-                                        {
-                                            analysis::set_action(&mut self.edit, &a.key, &a.name);
+                        self.group_picker(ui);
+                        if let Some(mut s) = self.edit.freeze() {
+                            ui.horizontal(|ui| {
+                                ui.label(tr("定格时长"));
+                                for v in [1, 2, 3, 5, 10] {
+                                    ui.selectable_value(&mut s, v, format!("{v}s"));
+                                }
+                                ui.add(DragValue::new(&mut s).range(1..=MAX_FREEZE).suffix(" s"));
+                            });
+                            self.edit.freeze_seconds = Some(s);
+                        } else {
+                            ui.horizontal(|ui| {
+                                ui.label(tr("动作　"));
+                                ComboBox::from_id_salt("act")
+                                    .selected_text(tr(&self.edit.action))
+                                    .show_ui(ui, |ui| {
+                                        for a in &self.p.actions {
+                                            if ui
+                                                .selectable_label(
+                                                    a.key == self.edit.kind,
+                                                    tr(&a.name),
+                                                )
+                                                .clicked()
+                                            {
+                                                analysis::set_action(
+                                                    &mut self.edit,
+                                                    &a.key,
+                                                    &a.name,
+                                                );
+                                            }
                                         }
-                                    }
-                                });
-                            for (i, label) in ["待定", "成功", "失败"].iter().enumerate() {
-                                ui.selectable_value(&mut self.edit.result, i as u8, tr(label));
-                            }
-                        });
+                                    });
+                                for (i, label) in ["待定", "成功", "失败"].iter().enumerate()
+                                {
+                                    ui.selectable_value(&mut self.edit.result, i as u8, tr(label));
+                                }
+                            });
+                        }
                         edit_row(ui, "球队　　", &mut self.edit.team);
                         edit_row(ui, "球员号码", &mut self.edit.player);
                         ui.label(
@@ -260,7 +287,7 @@ impl Coach {
                             TextEdit::multiline(&mut self.edit.note)
                                 .desired_width(410.)
                                 .desired_rows(2)
-                                .hint_text(tr("备注")),
+                                .hint_text(tr("片段点评")),
                         );
                         ui.horizontal(|ui| {
                             if ui
@@ -302,6 +329,9 @@ impl Coach {
                                     if !self.clips.filter.matches(&self.edit, &self.filter) {
                                         self.filter.clear();
                                         self.set_clip_filter(ClipFilter::All);
+                                    }
+                                    if !self.coach.group.contains(&self.edit) {
+                                        self.choose_group(self.edit.group.clone());
                                     }
                                     self.clips.reveal = Some(self.edit.id);
                                     self.jump(self.edit.id);
@@ -383,12 +413,20 @@ impl Coach {
                             ("前后帧", "，　。"),
                             ("短跳或切换讲评", "←　→"),
                             ("快捷标记", "1　2　3　4"),
+                            ("自定义标记", "5"),
                             ("起点、终点、定格", "I　O　M"),
                             ("传球、跑位、圈人、识别", "A　D　C　P"),
                             ("区域、视野、文字", "R　S　T"),
                             ("移动、修正脚点", "V　拖动"),
                             ("擦除、删除", "E　Del"),
-                            ("撤销、重做", "Ctrl Z　Ctrl Y"),
+                            (
+                                "撤销、重做",
+                                if cfg!(target_os = "macos") {
+                                    "⌘ Z　⇧ ⌘ Z"
+                                } else {
+                                    "Ctrl Z　Ctrl Y"
+                                },
+                            ),
                             ("复制、粘贴图形", "Ctrl C　Ctrl V"),
                             ("选择多段", "Ctrl ＋ 点击"),
                             ("缩放、平移、复位", "滚轮　中键拖　双击"),
@@ -398,7 +436,7 @@ impl Coach {
                             ui.horizontal(|ui| {
                                 ui.label(tr(title));
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.colored_label(MINT, tr(key));
+                                    ui.colored_label(MINT, localize(key).into_owned());
                                 });
                             });
                         }

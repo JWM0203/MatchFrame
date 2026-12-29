@@ -36,7 +36,7 @@ fn fixture() -> Project {
 #[test]
 fn filters_order_by_timestamp_and_keep_manual_events() {
     let p = fixture();
-    let ids = |filter: ClipFilter, search: &str| filter.ids(&p, search);
+    let ids = |filter: ClipFilter, search: &str| filter.ids(&p, search, None);
     assert_eq!(ids(ClipFilter::All, ""), vec![3, 2, 1, 4]);
     assert_eq!(ids(ClipFilter::Pending, ""), vec![3, 1, 4]);
     assert_eq!(ids(ClipFilter::Action("goal".into()), "白队"), vec![1]);
@@ -51,13 +51,13 @@ fn localized_search_preserves_raw_events_and_player_number_filters() {
     p.events[0].note = "远射".into();
     let original = serde_json::to_vec(&p).unwrap();
     language::set_language(Language::En);
-    assert_eq!(ClipFilter::All.ids(&p, "gOAl 白队 #17"), vec![1]);
-    assert_eq!(ClipFilter::All.ids(&p, "goal 远射"), vec![1]);
-    assert_eq!(ClipFilter::All.ids(&p, "pending shot"), vec![3]);
-    assert!(ClipFilter::All.ids(&p, "goal #7").is_empty());
-    assert_eq!(ClipFilter::All.ids(&p, "进球"), vec![1, 4]);
+    assert_eq!(ClipFilter::All.ids(&p, "gOAl 白队 #17", None), vec![1]);
+    assert_eq!(ClipFilter::All.ids(&p, "goal 远射", None), vec![1]);
+    assert_eq!(ClipFilter::All.ids(&p, "pending shot", None), vec![3]);
+    assert!(ClipFilter::All.ids(&p, "goal #7", None).is_empty());
+    assert_eq!(ClipFilter::All.ids(&p, "进球", None), vec![1, 4]);
     language::set_language(Language::Tw);
-    assert_eq!(ClipFilter::All.ids(&p, "進球"), vec![1, 4]);
+    assert_eq!(ClipFilter::All.ids(&p, "進球", None), vec![1, 4]);
     language::set_language(Language::Zh);
     assert_eq!(serde_json::to_vec(&p).unwrap(), original);
 }
@@ -67,17 +67,21 @@ fn batch_obeys_visible_selection_and_review_order() {
     let mut p = fixture();
     p.queue = vec![4, 1];
     let filter = ClipFilter::Action("goal".into());
-    let batch = |review, marked| batch_ids(&p, &filter, "", &marked, review);
-    assert_eq!(batch(false, HashSet::new()), vec![1, 4]);
-    assert_eq!(batch(false, HashSet::from([4, 2])), vec![4]);
-    assert!(batch(false, HashSet::from([2])).is_empty());
-    assert_eq!(batch(true, HashSet::from([2])), vec![4, 1]);
+    let attack = Group::phase(Phase::Attack);
+    p.events[3].group = attack.clone();
+    let batch = |scope, marked| batch_ids(&p, &filter, "", &marked, scope);
+    assert_eq!(batch(None, HashSet::new()), vec![1, 4]);
+    assert_eq!(batch(None, HashSet::from([4, 2])), vec![4]);
+    assert!(batch(None, HashSet::from([2])).is_empty());
+    assert_eq!(batch(Some(&attack), HashSet::new()), vec![4]);
+    assert!(batch(Some(&attack), HashSet::from([1])).is_empty());
+    assert_eq!(p.review_ids(&Group::default(), true), vec![4, 1]);
 }
 
 #[test]
 fn decisions_advance_only_within_pending_and_wrap() {
     let mut p = fixture();
-    let visible = ClipFilter::All.ids(&p, "");
+    let visible = ClipFilter::All.ids(&p, "", None);
     assert_eq!(next_pending(&p, &visible, 3), Some(1));
     assert_eq!(next_pending(&p, &visible, 4), Some(3));
     assert_eq!(next_pending(&p, &[3, 2], 3), None);

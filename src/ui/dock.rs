@@ -506,7 +506,7 @@ impl Coach {
         sep(rail.bottom(0).top() - 4.);
         let cr = rail.bottom(0);
         let radius = (cr.height().min(cr.width()) / 2. - 1.).min(10.);
-        p.circle_stroke(cr.center(), radius, Stroke::new(1., DIM));
+        p.circle_stroke(cr.center(), radius, Stroke::new(1_f32, DIM));
         p.circle_filled(cr.center(), radius - 2., color(self.col));
         let palette = hitbox(ui, cr, "color").on_hover_text(tr("切换颜色，右键选择"));
         if palette.clicked() {

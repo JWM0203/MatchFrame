@@ -1,4 +1,5 @@
 //! Persistent data contains integral media time and normalized geometry only.
+use crate::coaching::*;
 use crate::{geo::*, media::*, sport::*};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -198,6 +199,10 @@ pub struct Event {
     pub team: String,
     pub player: String,
     pub note: String,
+    #[serde(default, skip_serializing_if = "Group::unassigned")]
+    pub group: Group,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freeze_seconds: Option<u8>,
     pub result: u8,
     pub parent: Option<u64>,
     pub roles: Vec<Role>,
@@ -241,6 +246,8 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regions: Vec<std::sync::Arc<TrackedRegion>>,
     pub queue: Vec<u64>,
+    #[serde(default)]
+    pub coaching: Coaching,
     pub next: u64,
     pub teams: [String; 2],
     pub score: [u32; 2],
@@ -445,6 +452,7 @@ impl Project {
             pages: BTreeMap::new(),
             regions: Vec::new(),
             queue: vec![],
+            coaching: Coaching::default(),
             next: 1,
             teams: ["主队".into(), "客队".into()],
             score: [0; 2],
@@ -462,8 +470,8 @@ impl Project {
     }
     pub fn mark(&mut self, t: Tick, i: usize) -> u64 {
         let action = self.actions.get(i).cloned().unwrap_or(Action {
-            key: if i == 99 { "freeze" } else { "clip" }.into(),
-            name: if i == 99 {
+            key: if i == FREEZE { "freeze" } else { "clip" }.into(),
+            name: if i == FREEZE {
                 "战术定格"
             } else {
                 "自选片段"
@@ -481,6 +489,7 @@ impl Project {
             start: (t - action.lead as i64 * SEC).max(0),
             end: (t + (action.tail as i64 * SEC).max(self.info.dt())).min(self.info.dur),
             title: action.name.clone(),
+            freeze_seconds: (action.key == "freeze").then_some(DEFAULT_FREEZE),
             kind: action.key,
             action: action.name,
             ..Default::default()
@@ -515,6 +524,9 @@ impl Project {
                     && self.sport().validate(e)
                     && e.end <= self.info.dur
                     && e.start >= 0
+                    && self.coaching.has_group(&e.group)
+                    && e.freeze_seconds
+                        .is_none_or(|s| e.kind == "freeze" && (1..=MAX_FREEZE).contains(&s))
                     && e.result <= 2
                     && e.id < self.next,
                 "事件时段或编号异常"
@@ -567,17 +579,18 @@ impl Project {
         ink
     }
     pub fn holds(&self, a: Tick, b: Tick, duration: Tick) -> Vec<(Tick, Tick)> {
-        if duration <= 0 || b <= a {
-            return vec![];
+        let mut holds = self.freezes(a, b);
+        if duration > 0 && a < b {
+            for (&t, page) in self.pages.range(a..b) {
+                if !page.ink.is_empty() || page.tokens.iter().any(|v| v.foot.is_some()) {
+                    holds.entry(t).or_insert(duration);
+                }
+            }
         }
-        self.pages
-            .range(a..b)
-            .filter(|(_, p)| !p.ink.is_empty() || p.tokens.iter().any(|v| v.foot.is_some()))
-            .map(|(&t, _)| (t, duration))
-            .collect()
+        holds.into_iter().collect()
     }
     pub fn csv(&self) -> String {
-        let mut out="\u{feff}比赛,名称,动作,球队,队员,结果,时刻（秒）,起点（秒）,终点（秒）,讲评顺序,备注,编号,上级事件,参与者,场地点\n".to_owned();
+        let mut out="\u{feff}比赛,名称,动作,球队,队员,结果,时刻（秒）,起点（秒）,终点（秒）,讲评顺序,备注,编号,上级事件,参与者,场地点,类型,战术分组,小组,定格秒数,总评,大组点评,小组点评\n".to_owned();
         let mut events: Vec<_> = self.events.iter().collect();
         events.sort_by_key(|e| e.t);
         for e in events {
@@ -611,6 +624,27 @@ impl Project {
                 e.point
                     .map(|p| format!("{:.4} {:.4}", p[0], p[1]))
                     .unwrap_or_default(),
+            ]);
+            row.extend([
+                if e.freeze().is_some() {
+                    "定格"
+                } else {
+                    "视频"
+                }
+                .into(),
+                e.group.phase.map_or("", Phase::name).to_owned(),
+                e.group.subgroup.clone(),
+                e.freeze().map(|s| s.to_string()).unwrap_or_default(),
+                self.coaching.note(&Group::default()).into(),
+                e.group
+                    .phase
+                    .map(|p| self.coaching.note(&Group::phase(p)).to_owned())
+                    .unwrap_or_default(),
+                if e.group.subgroup.is_empty() {
+                    String::new()
+                } else {
+                    self.coaching.note(&e.group).into()
+                },
             ]);
             out.push_str(
                 &row.into_iter()

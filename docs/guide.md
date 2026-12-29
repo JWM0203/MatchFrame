@@ -1,6 +1,8 @@
 # MatchFrame guide for football coaches
 
-**Version 0.3.0 · Windows x64**  [Download the Windows installer](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe)  ·  [Project home](../README.md)  ·  [中文手册](guide.zh-CN.md)
+**Released version 0.3.0 · Windows x64**  [Download the Windows installer](https://github.com/JWM0203/MatchFrame/releases/download/v0.3.0/MatchFrame-0.3.0-windows-x64-setup.exe)  ·  [Project home](../README.md)  ·  [中文手册](guide.zh-CN.md)
+
+Features marked **Development build** are available in the development code and are absent from the 0.3.0 installer. Back up your project before trying them. For Apple Silicon, see the [macOS build and launch instructions](macos.md) (in Chinese). On Mac, use `Command` wherever this guide uses `Ctrl`, including when selecting multiple cards.
 
 For a first session, try [tracking three players](#make-your-first-tracking-video) in a short passage of play. To work through a full recording, start with [reviewing goals and shots](#review-goals-and-shots).
 
@@ -9,6 +11,8 @@ For a first session, try [tracking three players](#make-your-first-tracking-vide
 | Install the app, switch to English and load video | [First launch](#install-and-switch-to-english) |
 | Show the passing triangle around a midfielder | [First tracking video](#make-your-first-tracking-video) |
 | Save the build-up to a shot and trim the clip | [Tagging and trimming](#tag-and-trim-clips) |
+| Organize moves by phase or hold a key frame | Development build · [Custom tags and groups](#custom-tags-and-groups) · [Timed freezes](#timed-freezes) |
+| Add talking points for a match, phase, group or clip | Development build · [Present by phase](#present-by-phase) |
 | Draw passing lanes or track a line of defenders | [Fixed drawings](#draw-on-a-frame) · [Live tracking](#track-players) |
 | Set up a formation and rehearse a run | [Tactics board](#use-the-tactics-board) |
 | Lead a team review or share clips | [Playlist](#present-a-playlist) · [Exports](#export-and-share) |
@@ -63,6 +67,25 @@ Click the speed value in the lower controls to cycle through 0.5×, 0.75×, 1×,
 For a shot at 20:30 in the recording, press `2` as the player strikes the ball. Playback continues. You now have a clip from about 20:24 to 20:34. Times refer to the video clock. Clips stay within the source recording.
 
 Open **Settings → Clips** to change the labels and time windows of the first four actions and Goal. Set 0–120 seconds before and 1–120 seconds after. These settings apply to new clips. Edit existing clips individually. Use **Settings → Match** for the project name, teams, score and pitch dimensions.
+
+### Custom tags and groups
+
+**Development build.** To review cutbacks from the left, create a group called “Left wing” and a tag called “Cutback”. You can then use the same tag for a cutback on the right.
+
+1. In the right panel of **Review**, select **Attack → + Group**. Enter “Left wing” and click **Create group**. **Defense** and **Transition** each have their own groups too.
+2. Pause on the pass. Click **+ New tag**, enter “Cutback”, set **Before** to 8 seconds and **After** to 4 seconds, then click **Create and tag**. The first clip appears immediately under **Attack → Left wing**.
+3. For the next cutback, press `5` to reuse the **most recently created** tag in this project. If there are no custom tags yet, `5` opens the creation dialog. Older tags remain available under **+** beside **Tag event**.
+4. Choose **Attack → All groups** to see the entire attack phase. Click **All** in the phase row to see every phase. **Select the group before tagging.** New clips and freezes inherit the current group. Creating one with the phase set to **All** leaves it unassigned.
+
+To organize an existing clip, select its card and click it again. Choose a destination under **Phase** and save. To move several at once, `Ctrl`-click the cards in **Review**, click **Group**, then select a phase or a group within it. **Unassigned** clears the assignment and keeps the clips.
+
+### Timed freezes
+
+**Development build.** To show the space available before a pass, pause just before the ball leaves the player's foot. Click the seconds beside **Freeze**, choose 5 seconds, then click **Freeze** or press `M`. The initial duration is 3 seconds. Pick 1, 2, 3, 5 or 10 seconds, or use **Custom** for any whole number from 1 to 30.
+
+To change a single freeze, select its card, click it again, adjust **Freeze duration** and save. Pressing `M` on an existing freeze also opens the editor. Move back a few seconds and press `Space` to check the result. During normal playback and presentations, the picture holds and the sound pauses. Playback resumes automatically. Press `Space` during the hold to continue early.
+
+**Before** and **After** determine how much of the recording the clip includes. **Freeze duration** adds viewing time at one frame. If you draw an arrow on that frame, **Review MP4** adds the freeze duration only once.
 
 ### Select an exact range
 
@@ -178,10 +201,27 @@ Calibration belongs to the current still. Recalibrate after the camera moves. Ch
 
 ## Present a playlist
 
+**Version 0.3.0** uses a list of bookmarked clips. In the development build you can also [present by phase](#present-by-phase) directly from your tagged clips.
+
 1. Click the bookmark beside a card to add or remove it. Alternatively, `Ctrl`-click several cards and choose **Add all**.
 2. Open **Playlist**. Drag cards or use the move buttons to reorder them. Removing an item from the playlist keeps the original event.
 3. Click **Play playlist**. Playback starts at the beginning of the first clip. When it reaches a key moment with a fixed drawing or player foot marker, it pauses for discussion. Press `Space` to continue. A tracking layer alone does not trigger this pause.
 4. Use the arrow keys or `Page Up` and `Page Down` to change clips. Press `Esc` to leave focus view. To prepare a planned pause, click an event card in Review and draw on its exact key frame.
+
+### Present by phase
+
+**Development build.** **Playlist** shares the phases and groups you created in **Review**. With no bookmarks, you can start with the manually tagged and confirmed clips in time order. When you have bookmarks, choose **All** beside **Playlist order** for that chronological list or **Saved** for the clips you bookmarked in your chosen order. To rearrange the bookmarks, choose **Saved**, then select **All** in the phase row below.
+
+Check the upper-left corner of each thumbnail for **Video** or **Still**. The latter includes the hold duration in seconds. Cards show the first line of the clip note. Hover over a card to read the full note.
+
+| What to discuss | Where to write it in Playlist |
+| --- | --- |
+| The whole match | Select **All** in the phase row, then click **Overall**. Record one thing to keep doing or improve. |
+| A phase of play | Choose **Attack**, **Defense** or **Transition**, keep **All groups** selected and click **Phase note**. |
+| A group | Choose **Attack → Left wing**, for example, and click **Group note** to describe a recurring problem with support runs. |
+| A single moment | Select a video or freeze card, click it again and enter **Clip notes** about that decision. |
+
+Click **Save** after writing each note. Switch between the phases and groups to read the corresponding notes. **Play playlist** starts at the first clip in the current list. To present just the moves down the left, select **Left wing** before pressing play. If the list looks empty, check whether you are viewing only bookmarks or still have pending clips to confirm.
 
 ## Export and share
 
@@ -201,6 +241,8 @@ Open **Export** at the top right. Video exports require the linked source. Wait 
 
 **Hold drawings** defaults to 2 seconds. Choose **None**, 1, 2, 3 or 5 seconds. In **Review MP4**, each frame with fixed drawings or player foot markers in the exported range gains that much time, filled with silence. Tracking alone does not create holds. The eye button affects the preview and Frame PNG. Use **Clip MP4** for clean video.
 
+**Development build.** **Other drawings** controls frames with drawings that have no explicit freeze. Choosing **None** still preserves the duration of each freeze marked with `M`. **Events CSV** also includes the clip type, phase, group, freeze duration and coaching notes at each level. Check the notes before sharing the table.
+
 ### Export just the goals
 
 1. In **Review**, clear the search field, then choose **Goal** above the list or in the funnel menu. Check for false alarms and missing goals. For a smaller set, `Ctrl`-click the cards you want.
@@ -209,7 +251,7 @@ Open **Export** at the top right. Video exports require the linked source. Wait 
 
 In **Review**, a multi-selection takes priority over the current filters. With neither applied, the batch contains all events. Clicking a single card for playback leaves the batch scope unchanged. To export just that event as a batch, `Ctrl`-click it and check that the count is one.
 
-In **Playlist**, batch export numbers the entire queue in playlist order and still separates files into category folders. For annotated clips, use **Review MP4** one range at a time. Version 0.3.0 cannot combine the whole playlist into one annotated film.
+In **Playlist**, version 0.3.0 numbers the entire bookmark queue in playlist order. The development build numbers the clips in the current list, including any phase or group filter. Both organize the files into folders by action. For annotated clips, use **Review MP4** one range at a time.
 
 ## Save, back up and relink
 
@@ -235,8 +277,8 @@ Under **Settings → General** you can reopen the last project, show a taskbar b
 | No Triangle option | Select exactly three players in one frame. Look for three numbered rings. Choose Live for tracking. |
 | No boxes or the model fails to load | Try a clearer frame, Accurate and All. With the portable build, extract the entire ZIP and keep the runtime and model files in `models`. |
 | Tracking stops early or swaps players | Look for a cut, an obstruction, similar shirts or a player leaving the frame. Trim the track and restart where the players separate. |
-| The Review MP4 is longer or shorter than expected | Check the gold range, the active green track and the Hold drawings setting. |
-| Clips seem to have disappeared | Clear search, select **All actions** and make sure you are in Review. |
+| The Review MP4 is longer or shorter than expected | Check the gold range, the active green track and drawing holds. In the development build, also check the duration on each still. |
+| Clips seem to have disappeared | Return to **Review**, clear search and select **All actions**. In the development build, select **All** in the phase row too. |
 | The project is open in another window | Check the tray and any installed or portable instances. Save and close the original window first. |
 | The status says Unsaved | Keep the window open. Check write access and available storage, press `Ctrl + S` again and confirm that saving succeeds before exiting. |
 
@@ -252,6 +294,7 @@ Press `F1` for the in-app list. If shortcuts stop working, finish text entry or 
 | `Space`, `,`, `.` | Play or pause, previous frame, next frame |
 | `←`, `→` or `Page Up`, `Page Down` | Skip five seconds in Review or change clips in Playlist |
 | `1`–`4`, `M` | Tag an action, freeze a frame |
+| `5` | Development build · In Review, reuse the latest custom tag or create your first one |
 | `I`, `O` | Set in and out points |
 | `C`, `P`, `V` | Ring or pick, detect, select and adjust |
 | `A`, `D`, `R`, `S`, `T` | Pass, run, area, field of view, text |

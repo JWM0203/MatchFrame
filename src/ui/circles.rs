@@ -10,12 +10,12 @@ fn preview_links(p: &Painter, points: &[(Pos2, Pos2)], line: bool) {
     }
     let pts: Vec<_> = points.iter().map(|&(v, _)| v).collect();
     if line {
-        p.add(eg::Shape::line(pts, Stroke::new(2.5, WHITE)));
+        p.add(eg::Shape::line(pts, Stroke::new(2.5_f32, WHITE)));
     } else if pts.len() == 3 {
         p.add(eg::Shape::convex_polygon(
             pts,
             MINT.gamma_multiply(0.23),
-            Stroke::new(2., MINT),
+            Stroke::new(2_f32, MINT),
         ));
     }
 }
@@ -191,7 +191,7 @@ impl Coach {
         for (i, (_, anchor)) in points.iter().enumerate().filter(|_| multiple) {
             let pos = *anchor;
             p.circle_filled(pos, 10., INK);
-            p.circle_stroke(pos, 9., Stroke::new(1.3, MINT));
+            p.circle_stroke(pos, 9., Stroke::new(1.3_f32, MINT));
             text(&p, pos, Align2::CENTER_CENTER, i + 1, 12., MINT);
         }
     }
@@ -345,7 +345,7 @@ impl Coach {
         let compact = !self.circles.indices().is_empty() || self.detect || self.thinking;
         if compact {
             let at = r.left_center() + vec2(8.5, 0.);
-            let stroke = Stroke::new(1.2, DIM);
+            let stroke = Stroke::new(1.2_f32, DIM);
             p.circle_stroke(at, 4.9, stroke);
             p.add(eg::Shape::line(
                 vec![at - vec2(0., 3.), at, at + vec2(2., 1.)],
@@ -363,7 +363,7 @@ impl Coach {
         let v = r.right_center() - vec2(7., 1.);
         p.add(eg::Shape::line(
             vec![v - vec2(3., 1.), v + vec2(0., 2.), v + vec2(3., -1.)],
-            Stroke::new(1.5, MINT),
+            Stroke::new(1.5_f32, MINT),
         ));
         eg::popup_above_or_below_widget(
             ui,

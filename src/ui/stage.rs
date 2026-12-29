@@ -602,7 +602,7 @@ impl Coach {
             if let Some(pos) = ui.ctx().pointer_hover_pos() {
                 pts.push(pos)
             }
-            p.add(eg::Shape::line(pts, Stroke::new(2., MINT)));
+            p.add(eg::Shape::line(pts, Stroke::new(2_f32, MINT)));
         }
         if self.focus {
             return;
@@ -646,7 +646,7 @@ impl Coach {
                     return;
                 };
                 let q = point(r, v);
-                p.circle_stroke(q, (r.width() * 0.025).max(16.), Stroke::new(1.6, MINT));
+                p.circle_stroke(q, (r.width() * 0.025).max(16.), Stroke::new(1.6_f32, MINT));
                 (q, 3)
             }
             Pick::Line(i) => {

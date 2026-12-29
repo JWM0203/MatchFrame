@@ -1,4 +1,5 @@
 pub mod circles;
+pub mod coaching;
 pub mod media;
 
 pub mod tracking;

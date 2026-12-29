@@ -3,6 +3,19 @@ use super::*;
 impl Coach {
     pub(super) fn qa_tick(&mut self, ctx: &eg::Context) {
         let Some(mut qa) = self.qa.take() else { return };
+        if std::env::var_os("MATCHFRAME_VERIFY_COACHING").is_some() {
+            if qa.since.elapsed().as_secs() > 18 {
+                qa.check(&format!("coaching timeout at {}", qa.step), false);
+            } else if !self.verify_coaching(&mut qa, ctx) {
+                self.qa = Some(qa);
+                ctx.request_repaint_after(Duration::from_millis(16));
+                return;
+            }
+            let _ = std::fs::write(qa.dir.join("checks.txt"), qa.report.join("\n"));
+            self.quitting = true;
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
         if std::env::var_os("MATCHFRAME_VERIFY_SHIFT_LEFT").is_some() {
             if qa.since.elapsed().as_secs() > 15 {
                 qa.check("navigation timed out", false);
@@ -204,7 +217,13 @@ impl Qa {
     }
     fn control(&mut self, ctx: &eg::Context, id: &str) {
         match ctx.data(|d| d.get_temp::<Pos2>(Id::new(id))) {
-            Some(p) => self.click(p),
+            Some(p) => {
+                self.click(p);
+                // Control clicks can change the language, modal hit layer or
+                // dock layout. Render the new UI before the next assertion
+                // or pointer-down, even on a slow frame.
+                self.actions.push_back(vec![]);
+            }
             None => self.check(&format!("missing {id}"), false),
         }
     }
@@ -241,6 +260,164 @@ impl Qa {
     }
 }
 impl Coach {
+    fn verify_coaching(&mut self, q: &mut Qa, ctx: &eg::Context) -> bool {
+        if self.db.is_none()
+            || !self.ready()
+            || !q.actions.is_empty()
+            || (q.step != 20 && q.since.elapsed().as_millis() < 90)
+        {
+            return false;
+        }
+        let input = |q: &mut Qa, name: &str| {
+            q.actions.push_back(vec![eg::Event::Text(name.into())]);
+        };
+        match q.step {
+            0 => {
+                if !self.p.events.is_empty() || self.p.info.dur < 7 * SEC {
+                    q.check("requires a fresh test video of at least 7 seconds", false);
+                    return true;
+                }
+                self.seek(SEC);
+            }
+            1 => q.control(ctx, "phase-attack"),
+            2 => {
+                q.check(
+                    "select attack",
+                    self.coach.group.phase == Some(Phase::Attack),
+                );
+                q.control(ctx, "add-group");
+            }
+            3 => q.control(ctx, "name-edit"),
+            4 => {
+                input(q, "左路");
+                q.key(Key::Enter);
+            }
+            5 => {
+                q.check(
+                    "create a named subgroup",
+                    self.coach.group.subgroup == "左路" && self.sheet == Sheet::None,
+                );
+                q.key(Key::Num5);
+            }
+            6 => {
+                q.check("open custom tag", self.sheet == Sheet::NewTag);
+                q.control(ctx, "name-edit");
+            }
+            7 => {
+                input(q, "倒三角");
+                q.key(Key::Enter);
+            }
+            8 => {
+                q.check(
+                    "tag first clip in active group",
+                    self.current()
+                        .is_some_and(|e| e.action == "倒三角" && e.group.subgroup == "左路"),
+                );
+                self.seek(2 * SEC);
+            }
+            9 => q.key(Key::Num5),
+            10 => {
+                q.check(
+                    "reuse shortcut with no duplicate actions",
+                    self.p.events.len() == 2
+                        && self.p.actions.iter().filter(|a| a.name == "倒三角").count() == 1,
+                );
+                self.seek(3 * SEC);
+            }
+            11 => q.control(ctx, "hold-picker"),
+            12 => q.control(ctx, "hold-one"),
+            13 => q.key(Key::M),
+            14 => {
+                q.check(
+                    "one second explicit still",
+                    self.current().is_some_and(|e| e.freeze() == Some(1)),
+                );
+                self.mode(Mode::Review);
+            }
+            15 => {
+                q.check(
+                    "group review without bookmarks",
+                    self.p.queue.is_empty()
+                        && self.batch().len() == 3
+                        && self.current().is_some_and(|e| e.t == SEC),
+                );
+                q.control(ctx, "open-note");
+            }
+            16 => q.control(ctx, "note-edit"),
+            17 => {
+                input(q, "弱侧包抄");
+                q.control(ctx, "note-save");
+            }
+            18 => {
+                q.check(
+                    "subgroup note survives edit",
+                    self.p.coaching.note(&self.coach.group) == "弱侧包抄",
+                );
+                self.rate = 2.;
+                self.start_play(3 * SEC - SEC / 4);
+            }
+            19 => {
+                if !self.freezes.holding() || self.t != 3 * SEC {
+                    return false;
+                }
+                q.check("freeze reached at double speed", self.run.is_some());
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            }
+            20 => {
+                ctx.input(|i| {
+                    for ev in &i.events {
+                        if let eg::Event::Screenshot { image, .. } = ev {
+                            let bytes: Vec<_> =
+                                image.pixels.iter().flat_map(|px| px.to_array()).collect();
+                            let _ = image::save_buffer(
+                                q.dir.join("coaching.png"),
+                                &bytes,
+                                image.width() as u32,
+                                image.height() as u32,
+                                image::ColorType::Rgba8,
+                            );
+                        }
+                    }
+                });
+                if self.t <= 3 * SEC || self.freezes.holding() {
+                    return false;
+                }
+                q.check(
+                    &format!(
+                        "timed hold at double speed {} ms, then automatic resume",
+                        q.since.elapsed().as_millis()
+                    ),
+                    q.since.elapsed().as_millis() >= 900
+                        && q.since.elapsed().as_secs() < 3
+                        && self.run.is_some(),
+                );
+                self.pause();
+                self.mode(Mode::Video);
+                self.start_play(3 * SEC - SEC / 4);
+            }
+            21 => {
+                if !self.freezes.holding() {
+                    return false;
+                }
+                self.seek(4 * SEC);
+            }
+            _ => {
+                q.check(
+                    "seek cancels hold and pending resume",
+                    self.t == 4 * SEC && self.run.is_none() && !self.freezes.holding(),
+                );
+                q.check(
+                    "save and validate coaching project",
+                    self.save().is_ok() && self.p.validate().is_ok(),
+                );
+                return true;
+            }
+        }
+        q.since = Instant::now();
+        q.step += 1;
+        false
+    }
+
     fn verify_shift_left(&mut self, qa: &mut Qa) -> bool {
         if self.db.is_none() || !self.ready() || !qa.actions.is_empty() {
             return false;
@@ -338,7 +515,13 @@ impl Coach {
                 self.p.last = self.t;
                 self.choose(Tool::Pass);
                 q.original = Some(self.p.clone());
+                #[cfg(windows)]
                 q.check("tray registered", self.tray);
+                #[cfg(target_os = "macos")]
+                q.check(
+                    "macOS keeps Dock access without a Windows tray",
+                    !self.tray && !tray::available(),
+                );
                 q.check("local ONNX results", !self.raw.is_empty())
             }
             1 => q.drag(point(canvas, [0.24, 0.72]), point(canvas, [0.45, 0.51])),
@@ -423,7 +606,14 @@ impl Coach {
             14 => {
                 q.check(
                     &format!("Nano on demo frame: {} candidates", self.raw.len()),
-                    self.detect && !self.detail && self.raw.len() == 20,
+                    // Media Foundation and FFmpeg differ slightly in YUV conversion.
+                    // Check our measured per-backend count AND actual player coverage.
+                    self.detect
+                        && !self.detail
+                        && self.raw.len() == if cfg!(target_os = "macos") { 19 } else { 20 }
+                        && [[0.630659, 0.647653], [0.408513, 0.728092]]
+                            .iter()
+                            .all(|&p| self.raw.iter().any(|b| b.inside(p))),
                 );
                 q.click(act(0))
             }
@@ -442,7 +632,7 @@ impl Coach {
                 self.mode(Mode::Review);
             }
             16 => {
-                let a = pos2(w - 135., top + 86.);
+                let a = pos2(w - 135., top + 161.);
                 q.drag(a, a + vec2(0., 77.))
             }
             17 => {
@@ -519,12 +709,19 @@ impl Coach {
                     "three detected players use circle actions",
                     self.circles.indices().len() == 3,
                 );
+                // The stage handles the third tap after the dock has rendered.
+                // Let the new triangle action replace the duration picker before
+                // pressing it. On slower renderers the previous frame still has two rings.
+                q.actions.push_back(vec![]);
                 q.click(act(1));
             }
             25 => {
                 let len = self.p.regions.last().map_or(0, |r| r.frames.len());
                 q.check(
-                    &format!("three selected people followed for {len} frames"),
+                    &format!(
+                        "three selected people followed for {len} frames ({:?})",
+                        self.message.as_ref().map(|m| m.0.as_str())
+                    ),
                     len == 125,
                 );
                 self.seek(t + 2 * SEC)
@@ -986,7 +1183,7 @@ impl Coach {
                 let bh = if h - top < 720. { 34. } else { 39. };
                 q.click(pos2(
                     w - pane + 14. + (pane - 38.) / 6.,
-                    top + 134. + 2. * bh,
+                    top + 197. + 2. * bh,
                 ));
             }
             80 => {

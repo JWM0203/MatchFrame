@@ -72,6 +72,8 @@ impl Coach {
                 &format!("{name} {n} players selected"),
                 self.circles.indices().len() == n,
             );
+            // Let the dock render the new actions after the last pitch click.
+            q.actions.push_back(vec![]);
             q.click(rail.action(usize::from(n == 3)).center());
         } else if stage == 3 && !self.thinking && age.as_millis() > 150 {
             if self.follow.is_some() && self.t < shot + SEC {
@@ -83,7 +85,10 @@ impl Coach {
                     && j.track.last() <= self.t + SEC + self.p.info.dt()
             });
             q.check(
-                &format!("{name} live sample and bounded lookahead"),
+                &format!(
+                    "{name} live sample and bounded lookahead ({:?})",
+                    self.message.as_ref().map(|m| m.0.as_str())
+                ),
                 valid && self.run.is_some(),
             );
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));

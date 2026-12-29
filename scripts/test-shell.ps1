@@ -32,7 +32,17 @@ if($p.Path -ne (Resolve-Path -LiteralPath $Executable).Path){throw "Incorrect te
 for($i=0;$i -lt 90 -and !$p.MainWindowHandle.ToInt64();$i++){Start-Sleep -Milliseconds 150;$p.Refresh()}
 $w=$p.MainWindowHandle
 if(!$w.ToInt64()){throw "No application window"}
-for($i=0;$i -lt 6 -and ![MatchFrameShellTest]::HasIcon($w);$i++){Start-Sleep -Milliseconds 90;$p.Refresh();$w=$p.MainWindowHandle}
+# The top-level window may precede eframe's tray setup, especially on a cold
+# GPU start. Check our child only. The shell may not expose an overflow rect.
+$timer=[Diagnostics.Stopwatch]::StartNew()
+while($timer.ElapsedMilliseconds -lt 8000){
+ $p.Refresh()
+ if($p.HasExited){throw 'Application exited before tray registration'}
+ $w=$p.MainWindowHandle
+ if($w -ne [IntPtr]::Zero -and ([MatchFrameShellTest]::HasIcon($w) -or [MatchFrameShellTest]::VerifyRegistered($w))){break}
+ Start-Sleep -Milliseconds 100
+}
+if($w -eq [IntPtr]::Zero){throw 'Lost application window during tray registration'}
 if(![MatchFrameShellTest]::HasIcon($w)){if(![MatchFrameShellTest]::VerifyRegistered($w)){throw "Shell icon missing"}; "Tray registered and NIM_MODIFY confirmed. Bounds unavailable."}
 if(![MatchFrameShellTest]::WindowIcon($w)){throw "Taskbar or caption icon missing"}
 Assert-TaskbarState $w

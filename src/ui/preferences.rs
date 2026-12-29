@@ -1,7 +1,7 @@
 //! App preferences live in the draft until the settings file commits.
 use super::*;
 
-fn mark(ui: &Ui, enabled: bool, id: &'static str, r: Rect) {
+pub(super) fn mark(ui: &Ui, enabled: bool, id: &'static str, r: Rect) {
     if enabled {
         ui.ctx()
             .data_mut(|d| d.insert_temp(Id::new(id), r.center()));

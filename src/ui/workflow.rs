@@ -127,6 +127,7 @@ impl Coach {
     fn install(&mut self, ctx: &eg::Context, l: Load) {
         self.pause();
         self.clips = Default::default();
+        self.coach = Default::default();
         self.reset();
         self.vision_id += 1;
         self.thinking = false;
@@ -252,6 +253,9 @@ impl Coach {
             } else {
                 self.redo.push(old)
             }
+            if !self.p.coaching.has_group(&self.coach.group) {
+                self.coach.group = Group::default();
+            }
             self.active = self.active.filter(|id| self.p.event(*id).is_some());
             self.selected = None;
             if !self.board() && self.t == rev.time && !rev.circles.indices().is_empty() {
@@ -327,7 +331,7 @@ impl Coach {
             }
         }
     }
-    fn receive(&mut self, ctx: &eg::Context, f: Frame) {
+    pub(super) fn receive(&mut self, ctx: &eg::Context, f: Frame) {
         self.t = f.t;
         // Video::decode_rgb32 outputs opaque RGBA, so no alpha conversion is needed.
         let ci = ColorImage::from_rgba_premultiplied(
@@ -343,10 +347,15 @@ impl Coach {
     }
     pub(super) fn audio_sync(&self) {
         if let Some(s) = &self.sound {
-            let _ = s.cmd.send(if self.mute { None } else { self.run });
+            let _ = s.cmd.send(if self.mute || self.freezes.holding() {
+                None
+            } else {
+                self.run
+            });
         }
     }
     pub(super) fn pause(&mut self) {
+        self.freezes = Default::default();
         self.replay_until = None;
         if self.follow.as_ref().is_some_and(|j| j.live) {
             self.play_after_follow = false;
@@ -361,6 +370,10 @@ impl Coach {
         self.anime = None;
     }
     pub(super) fn play(&mut self) {
+        if self.freezes.holding() {
+            self.resume_freeze();
+            return;
+        }
         if self.live_horizon().is_some() {
             if self.run.is_some() {
                 self.pause()
@@ -428,6 +441,7 @@ impl Coach {
             self.thinking = false;
             self.selected = None
         }
+        self.freezes = freezes::Freezes::schedule(&self.p, t);
         self.run = Some(Run {
             start: Instant::now(),
             at: t,
@@ -438,6 +452,9 @@ impl Coach {
     pub(super) fn speed(&mut self) {
         let a = [0.5, 0.75, 1., 1.5, 2.];
         self.rate = a[(a.iter().position(|v| *v == self.rate).unwrap_or(1) + 1) % 5];
+        if self.freezes.holding() {
+            return;
+        }
         if self.run.is_some() && self.live_horizon().is_some() {
             self.run = Some(Run {
                 start: Instant::now(),
@@ -497,14 +514,13 @@ impl Coach {
     }
     pub(super) fn skip(&mut self, dir: i64) {
         if self.mode == Mode::Review {
-            let idx = self
-                .p
-                .queue
+            let ids = self.review_ids();
+            let idx = ids
                 .iter()
                 .position(|&id| Some(id) == self.active)
                 .unwrap_or(0) as i64
                 + dir;
-            if let Some(&id) = self.p.queue.get(idx as usize) {
+            if let Some(&id) = ids.get(idx as usize) {
                 if self.focus && self.run.is_some() {
                     self.play_clip(id)
                 } else {
@@ -542,9 +558,9 @@ impl Coach {
             Tool::Select
         });
         if m == Mode::Review {
-            if let Some(&id) = self.p.queue.first() {
-                self.jump(id)
-            }
+            self.coach.all_clips =
+                self.p.queue.is_empty() || self.p.review_ids(&self.coach.group, true).is_empty();
+            self.open_review_group();
         }
     }
     pub(super) fn play_clip(&mut self, id: u64) {
@@ -560,7 +576,7 @@ impl Coach {
         }
     }
     pub(super) fn present(&mut self) {
-        if let Some(&id) = self.p.queue.first() {
+        if let Some(&id) = self.review_ids().first() {
             self.focus = true;
             self.play_clip(id)
         } else {
@@ -568,21 +584,44 @@ impl Coach {
         }
     }
     pub(super) fn mark(&mut self, i: usize) {
+        self.mark_inner(i, None)
+    }
+    pub(super) fn mark_inner(&mut self, i: usize, action: Option<Action>) {
         if !self.ready() {
             self.say("请等待当前帧加载");
             return;
         }
-        let playing = self.run.is_some() && i < 99;
+        if i == FREEZE {
+            if let Some(e) = self
+                .p
+                .events
+                .iter()
+                .find(|e| e.t == self.t && e.freeze().is_some())
+            {
+                self.edit = e.clone();
+                self.dialog(Sheet::Edit);
+                return;
+            }
+        }
+        let playing = self.run.is_some() && i < FREEZE;
         if !playing {
             self.pause()
         }
         self.before();
+        if let Some(action) = action {
+            self.p.actions.push(action);
+        }
         let id = self.p.mark(self.t, i);
+        let e = self.p.events.last_mut().unwrap();
+        e.group = self.coach.group.clone();
+        if i == FREEZE {
+            e.freeze_seconds = Some(self.coach.freeze);
+        }
         self.active = Some(id);
         self.filter.clear();
         self.set_clip_filter(ClipFilter::All);
         self.clips.reveal = Some(id);
-        if i == 100 {
+        if i == SELECTION {
             if let [Some(a), Some(b)] = self.range {
                 let e = self.p.events.last_mut().unwrap();
                 e.start = a;
@@ -625,7 +664,10 @@ impl Coach {
         if self.p.queue.contains(&id) {
             self.p.queue.retain(|v| *v != id);
             if self.mode == Mode::Review && self.active == Some(id) {
-                self.active = self.p.queue.first().copied();
+                if self.p.queue.is_empty() {
+                    self.coach.all_clips = true;
+                }
+                self.active = self.review_ids().first().copied();
                 if let Some(i) = self.active {
                     self.jump(i)
                 }
@@ -924,10 +966,12 @@ impl Coach {
         }
         self.poll_analysis(ctx);
         self.poll_follow(ctx);
-        let due = match (self.run, self.frame.as_ref()) {
-            (Some(c), Some(f)) => c.now() >= f.end() || self.t != f.t,
-            _ => true,
-        };
+        let holding = self.play_freeze(ctx);
+        let due = !holding
+            && match (self.run, self.frame.as_ref()) {
+                (Some(c), Some(f)) => c.now() >= f.end() || self.t != f.t,
+                _ => true,
+            };
         if due {
             if let Some(r) = self.decoder.as_mut().and_then(Decoder::poll) {
                 if let Some(f) = self.outcome(r) {
@@ -951,18 +995,10 @@ impl Coach {
                 self.texture = Some(tex(ctx, &f.img))
             }
         }
-        if let Some(c) = self.run {
+        if let Some(c) = self.run.filter(|_| !holding) {
             let horizon = self.live_horizon();
             let t = horizon.map_or_else(|| c.now(), |last| c.now().min(last));
-            let end = if let Some(end) = self.replay_until {
-                end
-            } else if horizon.is_none()
-                && (self.mode == Mode::Review || self.clips.preview.is_some())
-            {
-                self.current().map(|e| e.end).unwrap_or(self.p.info.dur)
-            } else {
-                self.p.info.dur
-            };
+            let end = self.playback_end(horizon);
             let presenting = self.mode == Mode::Review
                 && self.focus
                 && horizon.is_none()
@@ -978,12 +1014,15 @@ impl Coach {
             if let Some(at) = stop {
                 self.seek(at)
             } else if t >= end {
-                let next = self
-                    .p
-                    .queue
+                let ids = if presenting {
+                    self.review_ids()
+                } else {
+                    Vec::new()
+                };
+                let next = ids
                     .iter()
                     .position(|id| Some(*id) == self.active)
-                    .and_then(|i| self.p.queue.get(i + 1))
+                    .and_then(|i| ids.get(i + 1))
                     .copied()
                     .filter(|_| presenting);
                 if let Some(id) = self.clips.preview {
@@ -1129,7 +1168,7 @@ impl Coach {
                 }
                 Key::I => self.cut(0),
                 Key::O => self.cut(1),
-                Key::M if !self.board() => self.mark(99),
+                Key::M if !self.board() => self.mark(FREEZE),
                 Key::A => self.choose(Tool::Pass),
                 Key::D => self.choose(Tool::Run),
                 Key::V => self.choose(Tool::Select),
@@ -1153,6 +1192,13 @@ impl Coach {
                         Key::Num3 => 2,
                         _ => 3,
                     })
+                }
+                Key::Num5 if self.mode == Mode::Video => {
+                    if let Some(index) = self.custom_index() {
+                        self.mark(index)
+                    } else {
+                        self.new_tag()
+                    }
                 }
                 Key::Enter if self.tool == Tool::Poly => self.finish_poly(),
                 Key::F1 => self.dialog(Sheet::Keys),

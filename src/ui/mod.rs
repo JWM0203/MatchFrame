@@ -57,7 +57,10 @@ impl Default for Prefs {
 mod analysis;
 use analysis::ClipFilter;
 mod circles;
+mod coaching;
 mod dialogs;
+mod freezes;
+use matchframe::coaching::*;
 mod dock;
 mod follow;
 use follow::Length;
@@ -96,6 +99,9 @@ enum Sheet {
     Out,
     Keys,
     Edit,
+    NewTag,
+    NewGroup,
+    Comment,
     Settings,
     Text,
     Player,
@@ -184,6 +190,8 @@ struct Coach {
     last_bookmark: Instant,
     range: [Option<Tick>; 2],
     hold_seconds: Tick,
+    freezes: freezes::Freezes,
+    coach: coaching::Panel,
     edit: Event,
     draft: Project,
     text: String,
@@ -307,6 +315,8 @@ impl Coach {
             last_bookmark: Instant::now(),
             range: [None, None],
             hold_seconds: 2,
+            freezes: Default::default(),
+            coach: Default::default(),
             edit: Event::default(),
             text: String::new(),
             text_pt: [0., 0.],

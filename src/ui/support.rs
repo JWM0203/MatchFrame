@@ -63,7 +63,7 @@ pub(super) fn heart(ui: &mut Ui, r: Rect, open: bool) -> Response {
         mesh.add_triangle(0, i as u32 + 1, ((i + 1) % path.len()) as u32 + 1);
     }
     p.add(eg::Shape::mesh(mesh));
-    p.add(eg::Shape::closed_line(path, Stroke::new(1., rose)));
+    p.add(eg::Shape::closed_line(path, Stroke::new(1_f32, rose)));
     response
 }
 

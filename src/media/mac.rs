@@ -94,14 +94,30 @@ fn probe(path: &Path) -> Result<Info> {
     })
 }
 
+enum FrameMode {
+    Display,
+    Tracking,
+    Sampled(Tick),
+}
+
 struct Frames {
     process: Process,
     times: ch::Receiver<Tick>,
     length: usize,
 }
 impl Frames {
-    fn open(path: &Path, info: &Info, start: Tick, nv12: bool) -> Result<Self> {
+    fn open(path: &Path, info: &Info, start: Tick, mode: FrameMode) -> Result<Self> {
+        let nv12 = !matches!(mode, FrameMode::Display);
         let format = if nv12 { "nv12" } else { "rgba" };
+        // Only whole-match analysis needs sparse frames. Keep the first real
+        // PTS in each nonempty bucket before scaling or crossing the pipe.
+        // Work in the same integer ticks as Rust, not a rounded fps clock.
+        let select = match mode {
+            FrameMode::Sampled(step) => format!(
+                "settb=1/{SEC},select='gte(pts,0)*(isnan(prev_selected_pts)+gt(floor(pts/{step}),floor(prev_selected_pts/{step})))',"
+            ),
+            _ => String::new(),
+        };
         let mut process = Process(
             ffmpeg()
                 .args([
@@ -120,7 +136,7 @@ impl Frames {
                     "0:v:0",
                     "-vf",
                     &format!(
-                        "scale={}:{},format={format},settb=1/10000000,showinfo=checksum=0",
+                        "{select}scale={}:{},format={format},settb=1/{SEC},showinfo=checksum=0",
                         info.w, info.h
                     ),
                     "-fps_mode",
@@ -209,7 +225,7 @@ impl Video {
         {
             let mut start = (time - (self.info.dt() * 3).max(SEC / 8)).max(0);
             loop {
-                let mut frames = Frames::open(&self.path, &self.info, start, false)?;
+                let mut frames = Frames::open(&self.path, &self.info, start, FrameMode::Display)?;
                 self.next = frames.read()?;
                 if start == 0 || self.next.as_ref().is_some_and(|(pts, _)| *pts <= time) {
                     self.frames = Some(frames);
@@ -251,7 +267,7 @@ pub(crate) fn samples(
         info.w % 2 == 0 && info.h % 2 == 0 && step > 0,
         "分析需要偶数宽高"
     );
-    let mut frames = Frames::open(path, info, 0, true)?;
+    let mut frames = Frames::open(path, info, 0, FrameMode::Sampled(step))?;
     let mut due = 0;
     while let Some((time, pixels)) = frames.read()? {
         ensure!(!cancel.load(Ordering::Relaxed), "分析已取消");
@@ -277,7 +293,7 @@ pub(crate) fn track_nv12<T>(
         return Ok(false);
     }
     let end = end.min(info.dur);
-    let mut frames = Frames::open(path, &info, (start - SEC / 8).max(0), true)?;
+    let mut frames = Frames::open(path, &info, (start - SEC / 8).max(0), FrameMode::Tracking)?;
     let mut next = frames.read()?;
     let mut emitted = false;
     while let Some((time, pixels)) = next {
@@ -510,4 +526,78 @@ pub(super) fn write_clip(
         "FFmpeg 导出失败，请检查编码器和磁盘空间"
     );
     Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires FFmpeg with libx264"]
+    fn sampling_preserves_native_pts_pixels_and_empty_buckets() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("sparse.mp4");
+        // One microsecond either side of a boundary, plus an entire missing
+        // bucket. Neither resampling nor a minimum time since last frame works.
+        let us = [
+            0, 499999, 500000, 500001, 999999, 1550001, 1999999, 2000000, 2550001,
+        ];
+        let mut pts = us.last().unwrap().to_string();
+        for (i, time) in us[..us.len() - 1].iter().enumerate().rev() {
+            pts = format!("if(eq(N,{i}),{time},{pts})");
+        }
+        let status = ffmpeg()
+            .args([
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=64x64:rate=25:duration=0.36",
+            ])
+            .args(["-vf", &format!("settb=1/1000000,setpts='{pts}'")])
+            .args(["-enc_time_base", "1/1000000", "-fps_mode", "passthrough"])
+            .args([
+                "-video_track_timescale",
+                "1000000",
+                "-bf",
+                "0",
+                "-c:v",
+                "libx264",
+            ])
+            .arg(&path)
+            .status()?;
+        assert!(status.success());
+
+        let info = probe(&path)?;
+        let mut all = Frames::open(&path, &info, 0, FrameMode::Tracking)?;
+        let mut native = Vec::new();
+        while let Some(frame) = all.read()? {
+            native.push(frame);
+        }
+        assert_eq!(
+            native.iter().map(|f| f.0).collect::<Vec<_>>(),
+            us.map(|t| t * 10)
+        );
+        let expected = [0, 2, 5, 7, 8].map(|i| native[i].clone());
+        // Check the pipe itself: filtering only in Rust passes the callback
+        // check but still copies every full-resolution frame.
+        let mut pipe = Frames::open(&path, &info, 0, FrameMode::Sampled(SEC / 2))?;
+        for frame in &expected {
+            assert_eq!(pipe.read()?.as_ref(), Some(frame));
+        }
+        assert!(pipe.read()?.is_none());
+        let mut actual = Vec::new();
+        samples(
+            &path,
+            &info,
+            SEC / 2,
+            &AtomicBool::new(false),
+            |time, bytes, pitch| {
+                assert_eq!(pitch, 64);
+                actual.push((time, bytes.to_vec()));
+                Ok(())
+            },
+        )?;
+        assert_eq!(actual, expected);
+        Ok(())
+    }
 }

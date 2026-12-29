@@ -30,6 +30,38 @@ pub(super) fn tr(s: &str) -> &str {
         return s;
     }
     let (english, traditional) = match s {
+        // Coaching and timed stills
+        "进攻" => ("Attack", "進攻"),
+        "转换" => ("Transition", "轉換"),
+        "战术分组" => ("Phase", "戰術分組"),
+        "未分组" => ("Unassigned", "未分組"),
+        "分组" => ("Group", "分組"),
+        "全部小组" => ("All groups", "全部小組"),
+        "＋ 小组" => ("+ Group", "＋ 小組"),
+        "新建小组" => ("New group", "新增小組"),
+        "创建小组" => ("Create group", "建立小組"),
+        "小组名称" => ("Group name", "小組名稱"),
+        "小组名称为空、重复或太长" => ("Use a unique group name of 1–24 characters", "小組名稱為空、重複或太長"),
+        "自定义" => ("Custom", "自訂"),
+        "自定义标记" => ("Custom tag", "自訂標記"),
+        "＋ 自定义标记" => ("+ New tag", "＋ 自訂標記"),
+        "标记名称" => ("Tag name", "標記名稱"),
+        "创建并标记" => ("Create and tag", "建立並標記"),
+        "标记名称为空、重复或太长" => ("Use a unique tag name of 1–24 characters", "標記名稱為空、重複或太長"),
+        "自定义标记数量已达上限" => ("Tag limit reached", "自訂標記數量已達上限"),
+        "前留" => ("Before", "前留"),
+        "后留" => ("After", "後留"),
+        "视频" => ("Video", "影片"),
+        "书签" => ("Saved", "書籤"),
+        "先在复盘台标记片段" => ("Tag a clip in Review first", "先在複盤台標記片段"),
+        "总评" => ("Overall", "總評"),
+        "大组点评" => ("Phase note", "大組點評"),
+        "小组点评" => ("Group note", "小組點評"),
+        "片段点评" => ("Clip notes", "片段點評"),
+        "写下讲评要点" => ("Add talking points", "寫下講評要點"),
+        "定格时长" => ("Freeze duration", "定格時長"),
+        "其他图示停留" => ("Other drawings", "其他圖示停留"),
+        "点击回看，再次点击编辑" => ("Click to view, click again to edit", "點擊回看，再次點擊編輯"),
         // Teams and event labels
         "蓝队" => ("Blue", "藍隊"),
         "白队" => ("White", "白隊"),
@@ -286,7 +318,7 @@ pub(super) fn tr(s: &str) -> &str {
         "定格" => ("Still", "定格"),
         "动作、球队、号码或备注" => ("Action, team, number or note", "動作、球隊、號碼或備註"),
         "批量加入" => ("Add all", "批次加入"),
-        "删除所选" => ("Delete selected", "刪除所選"),
+        "删除所选" => ("Delete", "刪除所選"),
         "点击片段旁的书签加入讲评" => ("Bookmark a clip to add it to the playlist", "點選片段旁的書籤加入講評"),
         "尚未标记片段" => ("No clips yet", "尚未標記片段"),
         "没有匹配的片段" => ("No matching clips", "沒有符合的片段"),
@@ -611,7 +643,7 @@ pub(super) fn tr(s: &str) -> &str {
 /// labels intact. Never store the result in an event or project.
 pub(super) fn localize(s: &str) -> Cow<'_, str> {
     if cfg!(target_os = "macos") && s.contains("Ctrl") {
-        return Cow::Owned(tr(s).replace("Ctrl", "⌘"));
+        return Cow::Owned(tr(s).replace("Ctrl Y", "⇧ ⌘ Z").replace("Ctrl", "⌘"));
     }
     if language() == Language::Zh || s.is_ascii() {
         return Cow::Borrowed(s);

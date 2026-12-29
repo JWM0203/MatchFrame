@@ -311,12 +311,16 @@ impl Track {
         // Find the local mode at the previous scale, then refine its pixel
         // position and scale. Velocity orders likely matches, never supplies one.
         for level in 0..2 {
+            let local_retry = level == 1 && best.is_none();
             let (cx, cy, r, stride) = if level == 0 {
                 (px.round(), py.round(), radius, step)
             } else if let Some((v, _)) = &best {
                 (v.x, v.y, step, 1)
             } else {
-                return false;
+                // A field stripe entering the patch can obscure the shirt at
+                // the old scale. Check the two adjacent scales within one
+                // coarse step of the prediction before declaring a loss.
+                (px.round(), py.round(), step, 1)
             };
             let scales: &[f32] = if level == 0 { &[1.] } else { &[1., 0.96, 1.04] };
             for &scale in scales {
@@ -349,6 +353,15 @@ impl Track {
                         // consecutive match and veto strongly conflicting kits.
                         let anchor = query.similarity(&self.initial);
                         if anchor < -0.12 {
+                            continue;
+                        }
+                        // With no coarse winner, demand a textured, non-line
+                        // patch that also resembles the original shirt.
+                        if local_retry
+                            && (anchor < 0.35
+                                || query.norm < self.initial.norm * 0.75
+                                || query.pitch_line())
+                        {
                             continue;
                         }
                         let shift = ((next.x - px).powi(2) + (next.y - py).powi(2))
@@ -434,12 +447,23 @@ fn separated(tracks: &[Track]) -> bool {
 type Signature = [[u8; 3]; 32 * 18];
 
 fn signature(img: &impl Surface) -> Signature {
+    // A single pixel per cell aliases the moving crowd and advertising
+    // boards into false cuts during pans. Average stratified samples without
+    // retaining a frame or changing the cut or player-match thresholds.
+    let xs: [usize; 128] = std::array::from_fn(|i| (2 * i + 1) * img.width() as usize / 256);
+    let ys: [usize; 72] = std::array::from_fn(|i| (2 * i + 1) * img.height() as usize / 144);
     std::array::from_fn(|i| {
-        let (x, y) = (i % 32, i / 32);
-        img.color(
-            (2 * x + 1) * img.width() as usize / 64,
-            (2 * y + 1) * img.height() as usize / 36,
-        )
+        let (x, y) = ((i % 32) * 4, (i / 32) * 4);
+        let mut sum = [0u16; 3];
+        for &row in &ys[y..y + 4] {
+            for &col in &xs[x..x + 4] {
+                let rgb = img.color(col, row);
+                for k in 0..3 {
+                    sum[k] += u16::from(rgb[k]);
+                }
+            }
+        }
+        sum.map(|s| ((s + 8) / 16) as u8)
     })
 }
 
@@ -656,6 +680,59 @@ mod tests {
     use super::*;
     use crate::media::SEC;
     use image::Rgba;
+
+    #[test]
+    fn camera_pan_past_a_busy_stand_is_not_a_cut() {
+        // Alternating dark/light shirts in the crowd move a few pixels
+        // across the frame. The touchline stays in view throughout.
+        let wide = |shift: u32| {
+            RgbaImage::from_fn(640, 360, |x, y| {
+                let x = x + shift;
+                if y < 140 {
+                    let c = if (x / 4 + y / 7).is_multiple_of(2) {
+                        35
+                    } else {
+                        235
+                    };
+                    Rgba([c, c, c, 255])
+                } else if (x / 9 + 180..x / 9 + 184).contains(&y) {
+                    Rgba([240, 235, 238, 255])
+                } else {
+                    Rgba([60, 135, 45, 255])
+                }
+            })
+        };
+        let first = signature(&wide(0));
+        assert!(!cut(&first, &signature(&wide(4))));
+        // A new camera showing just the pitch really is a cut.
+        let other = RgbaImage::from_pixel(640, 360, Rgba([60, 135, 45, 255]));
+        assert!(cut(&first, &signature(&other)));
+    }
+
+    #[test]
+    #[ignore = "requires fixtures/match1.mp4"]
+    fn macos_medium_triangle_survives_midfield_crossing() -> Result<()> {
+        let path = Path::new("fixtures/match1.mp4");
+        // Live Apple Silicon Medium detections differ sub-pixel amounts
+        // from the Windows reference, enough to alter the sample grid.
+        let picks = [
+            [0.6306492, 0.6475438, 0.020828778, 0.06611568, 0.85773456],
+            [0.4085502, 0.7278889, 0.021633808, 0.063290656, 0.7898518],
+            [0.34871605, 0.5349668, 0.011124327, 0.047397923, 0.82239217],
+        ]
+        .map(|[x, y, w, h, score]| Candidate { x, y, w, h, score });
+        let frames = follow(path, 6 * SEC, 11 * SEC, picks, &false.into(), |_| {})?;
+        assert_eq!(frames.len(), 125);
+        for (&[x, y], [u, v]) in
+            frames[124]
+                .1
+                .iter()
+                .zip([[533., 302.], [492., 298.], [369., 304.]])
+        {
+            assert!((x * 768. - u).hypot(y * 432. - v) < 9.);
+        }
+        Ok(())
+    }
 
     fn candidate(x: i32, y: i32) -> Candidate {
         Candidate {

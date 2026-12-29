@@ -73,7 +73,7 @@ impl Coach {
         for (x0, x1, y0, y1) in [(21., 30., -2., -11.), (44., 36., 2., 11.)] {
             p.add(eg::Shape::line(
                 vec![pos2(x0, y + y0), pos2(x0, y + y1), pos2(x1, y + y1)],
-                Stroke::new(2., MINT),
+                Stroke::new(2_f32, MINT),
             ));
         }
         p.add(eg::Shape::line(
@@ -83,7 +83,7 @@ impl Coach {
                 pos2(36., y + 2.),
                 pos2(43., y - 7.),
             ],
-            Stroke::new(2.1, MINT),
+            Stroke::new(2.1_f32, MINT),
         ));
         p.circle_filled(pos2(23., y + 8.), 2.7, MINT);
         p.circle_filled(pos2(43., y - 7.), 2.7, MINT);
@@ -497,21 +497,7 @@ impl Coach {
         {
             self.volume()
         }
-        let freeze =
-            button(ui, rect(x - 123., y - 16., 72., 32.), "", 0).on_hover_text(tr("保存定格　M"));
-        freeze.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr("定格")));
-        if freeze.clicked() {
-            self.mark(99)
-        }
-        icon(&p, pos2(x - 109., y), '\u{e722}', 14., WHITE);
-        text(
-            &p,
-            pos2(x - 79., y),
-            Align2::CENTER_CENTER,
-            "定格",
-            12.,
-            WHITE,
-        );
+        self.freeze_button(ui, x, y);
         if glyph(ui, cell(x - 26.), '\u{e740}', "专注　F", self.focus).clicked() {
             self.focus = !self.focus;
             ui.ctx()
@@ -555,7 +541,7 @@ impl Coach {
         }
         if self.range[0].is_some() && self.range[1].is_some() {
             if button(ui, rect(x, y - 13., 76., 27.), "存片段", 2).clicked() {
-                self.mark(100)
+                self.mark(SELECTION)
             }
             x += 82.;
         }
@@ -796,7 +782,7 @@ impl Coach {
         if track.x_range().contains(x) {
             p.line_segment(
                 [pos2(x, y + 13.), pos2(x, bar.bottom())],
-                Stroke::new(1.7, WHITE),
+                Stroke::new(1.7_f32, WHITE),
             );
             bg(&p, rect(x - 5., y + 11., 10., 6.), 2., WHITE)
         }
@@ -894,7 +880,9 @@ impl Coach {
                     self.mark(i)
                 }
             }
-            y += 2. * bh + 23.;
+            y += 2. * bh + 14.;
+            self.tag_row(ui, x, y, w);
+            y += 36.;
             rule(&p, pos2(r.left(), y), pos2(r.right(), y));
             y += 10.;
         } else if board {
@@ -959,10 +947,11 @@ impl Coach {
             self.set_clip_filter(ClipFilter::All);
         }
         let ids = if show {
-            self.p.queue.clone()
+            self.review_ids()
         } else {
-            self.clips.filter.ids(&self.p, &self.filter)
+            self.visible_clips()
         };
+        let ordered = show && self.bookmarked() && self.coach.group.unassigned();
         text(
             &p,
             pos2(x, y + 15.),
@@ -975,6 +964,22 @@ impl Coach {
             15.,
             WHITE,
         );
+        if show && !self.p.queue.is_empty() {
+            for (i, label) in ["全部", "书签"].iter().enumerate() {
+                let on = self.bookmarked() == (i == 1);
+                if button(
+                    ui,
+                    rect(area.right() - 104. + 52. * i as f32, y, 50., 29.),
+                    label,
+                    if on { 2 } else { 0 },
+                )
+                .clicked()
+                {
+                    self.coach.all_clips = i == 0;
+                    self.open_review_group();
+                }
+            }
+        }
         if !show {
             if glyph(
                 ui,
@@ -1031,6 +1036,7 @@ impl Coach {
             });
         }
         y += 38.;
+        y += self.group_rows(ui, x, y, w);
         y += self.category_row(ui, x, y, w);
         if self.search && !show {
             if ui
@@ -1045,7 +1051,16 @@ impl Coach {
             y += 37.;
         }
         if !self.marked.is_empty() && !show {
-            if button(ui, rect(x, y, w / 2. - 2., 29.), "批量加入", 2).clicked() {
+            let actions = if self.p.sport_id == "football" {
+                3.
+            } else {
+                2.
+            };
+            let part = w / actions;
+            if actions == 3. {
+                self.move_marked(ui, rect(x + part, y, part - 3., 29.));
+            }
+            if button(ui, rect(x, y, part - 3., 29.), "批量加入", 2).clicked() {
                 self.before();
                 for i in &ids {
                     if self.marked.contains(i) && !self.p.queue.contains(i) {
@@ -1054,14 +1069,7 @@ impl Coach {
                 }
                 self.marked.clear()
             }
-            if button(
-                ui,
-                rect(x + w / 2. + 2., y, w / 2. - 2., 29.),
-                "删除所选",
-                3,
-            )
-            .clicked()
-            {
+            if button(ui, rect(x + w - part, y, part, 29.), "删除所选", 3).clicked() {
                 self.before();
                 analysis::remove_clips(
                     &mut self.p,
@@ -1078,15 +1086,21 @@ impl Coach {
             && self
                 .current()
                 .is_some_and(|e| matchframe::spotting::is_pending(e) && ids.contains(&e.id));
-        let footer = board || decision || !self.p.queue.is_empty();
+        let footer = board
+            || decision
+            || if show {
+                !ids.is_empty()
+            } else {
+                !self.p.queue.is_empty()
+            };
         let bott = r.bottom() - if footer { 66. } else { 4. };
         if ids.is_empty() {
             text(
                 &p,
                 pos2(r.center().x, top + 39.),
                 Align2::CENTER_CENTER,
-                if show {
-                    "点击片段旁的书签加入讲评"
+                if show && self.p.events.is_empty() {
+                    "先在复盘台标记片段"
                 } else if self.p.events.is_empty() {
                     "尚未标记片段"
                 } else {
@@ -1096,7 +1110,7 @@ impl Coach {
                 DIM,
             )
         }
-        let bounds = rect(x - 6., top, w + 12., bott - top - 4.);
+        let bounds = rect(x - 6., top, w + 12., (bott - top - 4.).max(1.));
         ui.scope_builder(UiBuilder::new().max_rect(bounds), |ui| {
             ui.spacing_mut().item_spacing.y = 3.;
             ScrollArea::vertical()
@@ -1111,7 +1125,7 @@ impl Coach {
                             ),
                             Sense::hover(),
                         );
-                        if self.clips.reveal == Some(id) && !show {
+                        if self.clips.reveal == Some(id) {
                             ui.scroll_to_rect(a, Some(Align::Center));
                             self.clips.reveal = None;
                         }
@@ -1124,29 +1138,34 @@ impl Coach {
                         let p = ui.painter().clone();
                         let on = self.active == Some(id);
                         let chosen = self.marked.contains(&id);
-                        let right = if show { 63. } else { 35. };
+                        let right = if ordered { 63. } else { 35. };
                         let slot = Rect::from_min_max(a.min, a.max - vec2(right, 0.));
                         let b = ui
                             .interact(
                                 slot,
                                 ui.id().with(("event", id)),
-                                if show {
+                                if ordered {
                                     Sense::click_and_drag()
                                 } else {
                                     Sense::click()
                                 },
                             )
-                            .on_hover_cursor(if show {
+                            .on_hover_cursor(if ordered {
                                 CursorIcon::Grab
                             } else {
                                 CursorIcon::PointingHand
                             })
-                            .on_hover_text(tr(if show {
-                                "点击回看，拖动排序"
-                            } else {
-                                "点击回看，再次点击编辑　·　Ctrl 多选"
-                            }));
-                        if show && (b.dragged() || b.drag_stopped()) {
+                            .on_hover_text(
+                                localize(if ordered {
+                                    "点击回看，拖动排序"
+                                } else if show {
+                                    "点击回看，再次点击编辑"
+                                } else {
+                                    "点击回看，再次点击编辑　·　Ctrl 多选"
+                                })
+                                .into_owned(),
+                            );
+                        if ordered && (b.dragged() || b.drag_stopped()) {
                             let stride = a.height() + ui.spacing().item_spacing.y;
                             let delta = ui
                                 .ctx()
@@ -1171,7 +1190,7 @@ impl Coach {
                                     .with_clip_rect(bounds)
                                     .line_segment(
                                         [pos2(a.left(), y), pos2(a.right(), y)],
-                                        Stroke::new(2., MINT),
+                                        Stroke::new(2_f32, MINT),
                                     );
                             }
                         }
@@ -1209,6 +1228,25 @@ impl Coach {
                         } else {
                             bg(&p, pic, 4., MID)
                         }
+                        let (media, color) = if let Some(s) = e.freeze() {
+                            (format!("{} {s}s", tr("定格")), MINT)
+                        } else {
+                            (tr("视频").to_owned(), WHITE)
+                        };
+                        let badge = rect(
+                            pic.left(),
+                            pic.top(),
+                            if media.is_ascii() {
+                                (media.len() as f32 * 5.7 + 8.).min(tw)
+                            } else if e.freeze().is_some() {
+                                51.
+                            } else {
+                                31.
+                            },
+                            15.,
+                        );
+                        bg(&p, badge, 2., C::from_black_alpha(205));
+                        raw_text(&p, badge.center(), Align2::CENTER_CENTER, media, 10., color);
                         let t = stamp(e.t);
                         let size = 6.3 * t.len() as f32 + 5.;
                         bg(
@@ -1236,10 +1274,70 @@ impl Coach {
                         } else {
                             &e.title
                         };
-                        let title = if title == e.action { tr(title) } else { title };
+                        let title = if title == e.action && !e.kind.starts_with("custom_") {
+                            tr(title)
+                        } else {
+                            title
+                        };
+                        let note = e.note.trim();
+                        let offset = if note.is_empty() { 0. } else { 8. };
+                        let description =
+                            if let Some(d) = e.detection.as_ref().filter(|d| d.pending) {
+                                format!(
+                                    "{} · {}",
+                                    tr(if d.source.scoreboard {
+                                        "比分变化"
+                                    } else {
+                                        "画面识别"
+                                    }),
+                                    tr("待确认")
+                                )
+                            } else {
+                                let mut parts = Vec::new();
+                                if !e.group.unassigned() {
+                                    parts.push(coaching::group_label(&e.group))
+                                }
+                                if (parts.is_empty() && e.team.is_empty() && e.player.is_empty())
+                                    || e.action != e.title
+                                {
+                                    if e.action == e.title {
+                                        parts.push(format!("{:.1} s", seconds(e.end - e.start)))
+                                    } else {
+                                        parts.push(tr(&e.action).to_string())
+                                    }
+                                }
+                                if !e.team.is_empty() {
+                                    parts.push(e.team.clone())
+                                }
+                                if !e.player.is_empty() {
+                                    parts.push(e.player.clone())
+                                }
+                                parts.join(" · ")
+                            };
+                        let b = b.on_hover_text(format!(
+                            "{title}\n{description}{}",
+                            if note.is_empty() {
+                                String::new()
+                            } else {
+                                format!("\n{note}")
+                            }
+                        ));
+                        if !note.is_empty() {
+                            raw_text(
+                                &label,
+                                pos2(dx, a.center().y + 20.),
+                                Align2::LEFT_CENTER,
+                                cut(
+                                    note.lines().next().unwrap_or(""),
+                                    (tx / if note.is_ascii() { 6.5 } else { 12. }) as usize,
+                                ),
+                                11.5,
+                                WHITE,
+                            );
+                        }
                         raw_text(
                             &label,
-                            pos2(dx, a.center().y - 11.),
+                            pos2(dx, a.center().y - 11. - offset),
                             Align2::LEFT_CENTER,
                             cut(
                                 title,
@@ -1249,26 +1347,19 @@ impl Coach {
                             WHITE,
                         );
                         label.circle_filled(
-                            pos2(dx + 3., a.center().y + 12.),
+                            pos2(dx + 3., a.center().y + 12. - offset * 1.4),
                             3.,
                             self.accent(&e.kind),
                         );
-                        text(
+                        raw_text(
                             &label,
-                            pos2(dx + 12., a.center().y + 12.),
+                            pos2(dx + 12., a.center().y + 12. - offset * 1.4),
                             Align2::LEFT_CENTER,
-                            if let Some(d) = e.detection.as_ref().filter(|d| d.pending) {
-                                format!(
-                                    "{} · 待确认",
-                                    if d.source.scoreboard {
-                                        "比分变化"
-                                    } else {
-                                        "画面识别"
-                                    }
-                                )
-                            } else {
-                                format!("{}  {} {}", tr(&e.action), e.team, e.player)
-                            },
+                            cut(
+                                &description,
+                                ((tx - 13.) / if description.is_ascii() { 6. } else { 12. })
+                                    as usize,
+                            ),
                             if pending { 11. } else { 11.5 },
                             if pending { GOLD } else { DIM },
                         );
@@ -1277,14 +1368,14 @@ impl Coach {
                                 if !self.marked.remove(&id) {
                                     self.marked.insert(id);
                                 }
-                            } else if on && !show {
+                            } else if on || b.double_clicked() {
                                 self.edit = e;
                                 self.dialog(Sheet::Edit)
                             } else {
                                 self.jump(id)
                             }
                         }
-                        if show {
+                        if ordered {
                             for (j, (g, tip)) in [('\u{e70e}', "前移"), ('\u{e70d}', "后移")]
                                 .into_iter()
                                 .enumerate()
@@ -1315,13 +1406,17 @@ impl Coach {
                         if glyph(
                             ui,
                             rect(a.right() - 33., a.center().y - 16., 30., 32.),
-                            if show { '\u{e711}' } else { '\u{e8a4}' },
+                            if show && self.bookmarked() {
+                                '\u{e711}'
+                            } else {
+                                '\u{e8a4}'
+                            },
                             if saved {
                                 "移出讲评"
                             } else {
                                 "加入讲评"
                             },
-                            saved && !show,
+                            saved && !(show && self.bookmarked()),
                         )
                         .clicked()
                         {
@@ -1351,6 +1446,7 @@ impl Coach {
                 let result = self.export(4);
                 self.outcome(result);
             } else {
+                self.coach.group = Group::default();
                 self.mode(Mode::Review);
                 self.present()
             }

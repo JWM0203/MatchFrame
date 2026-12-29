@@ -45,8 +45,12 @@ impl ClipFilter {
         }) && matches_text(event, text)
     }
 
-    pub(super) fn ids(&self, p: &Project, text: &str) -> Vec<u64> {
-        let mut events: Vec<_> = p.events.iter().filter(|e| self.matches(e, text)).collect();
+    pub(super) fn ids(&self, p: &Project, text: &str, scope: Option<&Group>) -> Vec<u64> {
+        let mut events: Vec<_> = p
+            .events
+            .iter()
+            .filter(|e| scope.is_none_or(|g| g.contains(e)) && self.matches(e, text))
+            .collect();
         events.sort_by_key(|e| e.t);
         events.iter().map(|e| e.id).collect()
     }
@@ -61,12 +65,9 @@ fn batch_ids(
     filter: &ClipFilter,
     text: &str,
     marked: &HashSet<u64>,
-    review: bool,
+    scope: Option<&Group>,
 ) -> Vec<u64> {
-    if review {
-        return p.queue.clone();
-    }
-    let mut ids = filter.ids(p, text);
+    let mut ids = filter.ids(p, text, scope);
     if !marked.is_empty() {
         ids.retain(|id| marked.contains(id));
     }
@@ -316,7 +317,7 @@ impl Coach {
     pub(super) fn set_clip_filter(&mut self, filter: ClipFilter) {
         self.clips.filter = filter;
         self.marked.clear();
-        let visible = self.clips.filter.ids(&self.p, &self.filter);
+        let visible = self.visible_clips();
         self.clips.reveal = visible.first().copied();
         if self.active.is_some_and(|id| !visible.contains(&id)) {
             if self.clips.preview.is_some() {
@@ -335,7 +336,7 @@ impl Coach {
         }
         let mut counts = [0; 3];
         for e in &self.p.events {
-            if matches_text(e, &self.filter) {
+            if self.coach.group.contains(e) && matches_text(e, &self.filter) {
                 counts[0] += usize::from(e.kind == "goal");
                 counts[1] += usize::from(e.kind == "shot");
                 counts[2] += usize::from(spotting::is_pending(e));
@@ -460,12 +461,15 @@ impl Coach {
     }
 
     pub(super) fn batch(&self) -> Vec<u64> {
+        if self.mode == Mode::Review {
+            return self.review_ids();
+        }
         batch_ids(
             &self.p,
             &self.clips.filter,
             &self.filter,
             &self.marked,
-            self.mode == Mode::Review,
+            self.clip_scope(),
         )
     }
 
@@ -595,6 +599,7 @@ impl Coach {
             && self.clips.filter == ClipFilter::All
             && self.poly.is_empty()
         {
+            self.coach.group = Group::default();
             self.clips.filter = ClipFilter::Pending;
             self.clips.reveal = Some(ids[0]);
             self.jump(ids[0]);

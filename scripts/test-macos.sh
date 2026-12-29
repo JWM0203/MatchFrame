@@ -16,6 +16,7 @@ export MATCHFRAME_TEST_FFMPEG="$(command -v ffmpeg)"
 mkdir -p "$stage/fixtures" "$stage/home"
 ln -s "$PWD/models" "$stage/models"
 cargo test --release --locked --lib --tests
+cargo test --release --locked --offline --lib media::mac::tests:: -- --ignored
 video="$stage/fixtures/match1.mp4"
 ffmpeg -nostdin -v error -f lavfi -i 'testsrc2=size=640x360:rate=25:duration=16' -c:v libx264 -preset ultrafast -g 25 "$video"
 ffmpeg -nostdin -v error -i "$video" -f lavfi -i 'aevalsrc=if(lt(mod(t\,1)\,0.04)\,0.2*sin(440*2*PI*t)\,0):s=48000:d=4' -t 4 -c:v copy -c:a aac "$MATCHFRAME_SYNC_FIXTURE"
@@ -30,4 +31,9 @@ if [[ ${1:-} == --ui ]]; then
     cat "$stage/checks.txt"
     echo
     [[ $(grep -c '^PASS ' "$stage/checks.txt") == 6 ]] && ! grep -q '^FAIL ' "$stage/checks.txt" || exit 1
+    mkdir "$stage/coaching"
+    MATCHFRAME_HOME="$stage/coach-home" MATCHFRAME_VERIFY_COACHING=1 target/release/MatchFrame --verify-ui "$stage/coaching" "$video"
+    cat "$stage/coaching/checks.txt"
+    echo
+    [[ $(grep -c '^PASS ' "$stage/coaching/checks.txt") == 12 ]] && ! grep -q '^FAIL ' "$stage/coaching/checks.txt" || exit 1
 fi
