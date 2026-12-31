@@ -12,6 +12,7 @@
 <a href="https://github.com/JWM0203/MatchFrame/stargazers"><img src="https://img.shields.io/github/stars/JWM0203/MatchFrame?style=flat-square&logo=github&color=186f8d" alt="关注项目"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-168970?style=flat-square" alt="源代码许可"></a>
 <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Rust-Windows%20%7C%20macOS-243333?style=flat-square&logo=rust" alt="Rust 桌面端"></a>
+<a href="https://gitee.com/jwm0302/MatchFrame"><img src="https://img.shields.io/badge/Gitee-国内镜像-C71D23?style=flat-square&logo=gitee" alt="Gitee 国内镜像"></a>
 <a href="https://www.xiaohongshu.com/discovery/item/6b336e5b000000001300586d?source=webshare&xhsshare=pc_web&xsec_token=ABziBU4UyS0opHTed-74r6Hz5cIFRVvKszILFI3EiQvYw=&xsec_source=pc_share"><img src="https://img.shields.io/badge/小红书-视频效果-ff2442?style=flat-square&logo=xiaohongshu&logoColor=white" alt="小红书视频效果"></a>
 <a href="https://www.xiaohongshu.com/discovery/item/6b3374b3000000000a03c8f3?source=webshare&xhsshare=pc_web&xsec_token=LB2CntZ-I6KWU57yxU__O_0--mja5fx4DihoPR37XuoO4=&xsec_source=pc_share"><img src="https://img.shields.io/badge/小红书-开源推文-ff2442?style=flat-square&logo=xiaohongshu&logoColor=white" alt="小红书开源推文"></a>
 
